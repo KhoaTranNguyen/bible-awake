@@ -13,10 +13,10 @@ Website học Kinh Thánh tập trung vào trải nghiệm đọc và suy ngẫm
 
 - Ý tưởng UI/UX, bảng màu, typography, kiến trúc kỹ thuật và lộ trình MVP: [docs/CONCEPT.md](docs/CONCEPT.md)
 - Frontier UI/UX Blueprint (benchmark từ Readwise Reader, Dwell, BibleProject, Apple Music Lyrics, Descript & Snipd): [docs/FRONTIER_UX_BLUEPRINT.md](docs/FRONTIER_UX_BLUEPRINT.md)
-- Sketch Trang 1 v1 (`/study` — bản đầy đủ): [docs/sketches/study-side-by-side.png](docs/sketches/study-side-by-side.png)
-- Sketch Trang 2 v1 (`/video` — bản đầy đủ): [docs/sketches/video-animated-cc.png](docs/sketches/video-animated-cc.png)
-- Sketch Trang 1 **v2 Tối giản** (`/study` — khuyến nghị): [docs/sketches/v2-study-minimal.png](docs/sketches/v2-study-minimal.png)
-- Sketch Trang 2 **v2 Tối giản** (`/video` — khuyến nghị): [docs/sketches/v2-video-minimal.png](docs/sketches/v2-video-minimal.png)
+- **Trang 1 — Lộ trình (`/`, Duolingo-style Editorial Calm):** [docs/sketches/v3-roadmap.png](docs/sketches/v3-roadmap.png)
+- **Trang 2 — Đọc & Học (`/study`, kèm trích dẫn câu Kinh Thánh):** [docs/sketches/v3-study-cite.png](docs/sketches/v3-study-cite.png)
+- **Trang 3 — Video Study (`/video`, Animated CC Cinema):** [docs/sketches/v2-video-minimal.png](docs/sketches/v2-video-minimal.png)
+- *(Lịch sử bản trước: [study-side-by-side.png](docs/sketches/study-side-by-side.png), [video-animated-cc.png](docs/sketches/video-animated-cc.png), [v2-study-minimal.png](docs/sketches/v2-study-minimal.png))*
 
 ## Tech stack đề xuất
 
