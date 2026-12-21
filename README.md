@@ -12,6 +12,7 @@ Website học Kinh Thánh tập trung vào trải nghiệm đọc và suy ngẫm
 ## Tài liệu
 
 - Ý tưởng UI/UX, bảng màu, typography, kiến trúc kỹ thuật và lộ trình MVP: [docs/CONCEPT.md](docs/CONCEPT.md)
+- Frontier UI/UX Blueprint (benchmark từ Readwise Reader, Dwell, BibleProject, Apple Music Lyrics, Descript & Snipd): [docs/FRONTIER_UX_BLUEPRINT.md](docs/FRONTIER_UX_BLUEPRINT.md)
 
 ## Tech stack đề xuất
 
