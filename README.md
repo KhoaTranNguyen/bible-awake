@@ -9,10 +9,12 @@ Website học Kinh Thánh tập trung vào trải nghiệm đọc và suy ngẫm
    - Đồng bộ thời gian thực qua **YouTube IFrame Player API** (`cc_load_policy: 0` để tắt CC mặc định).
    - Hiệu ứng karaoke highlight mượt theo dòng/từ, smart auto-scroll (tự tạm dừng khi người dùng cuộn lên), click để tua, A–B loop, song ngữ EN/VI, và lưu trích dẫn `[mm:ss]` vào sổ ghi chú.
 
-## Tài liệu
+## Tài liệu & Sketches (Google Stitch)
 
 - Ý tưởng UI/UX, bảng màu, typography, kiến trúc kỹ thuật và lộ trình MVP: [docs/CONCEPT.md](docs/CONCEPT.md)
 - Frontier UI/UX Blueprint (benchmark từ Readwise Reader, Dwell, BibleProject, Apple Music Lyrics, Descript & Snipd): [docs/FRONTIER_UX_BLUEPRINT.md](docs/FRONTIER_UX_BLUEPRINT.md)
+- Sketch Trang 1 (`/study` — Side-by-Side Bible Study): [docs/sketches/study-side-by-side.png](docs/sketches/study-side-by-side.png)
+- Sketch Trang 2 (`/video` — Video Study + Animated CC): [docs/sketches/video-animated-cc.png](docs/sketches/video-animated-cc.png)
 
 ## Tech stack đề xuất
 
