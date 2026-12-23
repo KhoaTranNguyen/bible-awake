@@ -1,0 +1,309 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #FAF9F6;
+  --bg-panel: #F6F4EF;
+  --bg-card: #FFFFFF;
+  --bg-quote: #EFEBE1;
+  --text-primary: #1F1E1A;
+  --text-muted: #6E6A61;
+  --text-subtle: #8C8579;
+  --border-subtle: #E7E3DA;
+  --path-line: #DDD6C9;
+  --accent: #7C5C38;
+  --accent-hover: #6A4D2D;
+  --accent-lip: #5D4327;
+  --accent-soft: #EFE8DE;
+  --sage: #5E7A61;
+  --sage-soft: #E5ECE5;
+  --highlight-yellow: rgba(243, 214, 122, 0.38);
+  --highlight-coral: rgba(232, 165, 146, 0.34);
+  --highlight-blue: rgba(148, 189, 224, 0.32);
+  --highlight-sage: rgba(166, 206, 174, 0.34);
+  --heat-0: #ECE8E0;
+  --heat-1: #D2DDD0;
+  --heat-2: #9BB397;
+  --heat-3: #5E7A61;
+  --heat-4: #3E5541;
+  --shadow-card: 0 3px 0 rgba(31, 30, 26, 0.055);
+  --shadow-popover: 0 12px 32px rgba(31, 30, 26, 0.08);
+}
+
+[data-theme="sepia"] {
+  --bg-canvas: #F4ECD8;
+  --bg-panel: #EFE5CD;
+  --bg-card: #FAF4E6;
+  --bg-quote: #E7DAC0;
+  --text-primary: #3B2F23;
+  --text-muted: #7A6A56;
+  --text-subtle: #8F7E69;
+  --border-subtle: #DFD2B5;
+  --path-line: #D2C3A3;
+  --accent: #8A4F2B;
+  --accent-hover: #754122;
+  --accent-lip: #61351A;
+  --accent-soft: #E8D9BF;
+  --sage: #567058;
+  --sage-soft: #DFE4D3;
+  --highlight-yellow: rgba(232, 198, 110, 0.44);
+  --highlight-coral: rgba(220, 148, 128, 0.34);
+  --highlight-blue: rgba(130, 168, 200, 0.32);
+  --highlight-sage: rgba(144, 184, 152, 0.36);
+  --heat-0: #E5DAC2;
+  --heat-1: #CAD4BD;
+  --heat-2: #97AE8E;
+  --heat-3: #567058;
+  --heat-4: #3B503D;
+  --shadow-card: 0 3px 0 rgba(59, 47, 35, 0.07);
+  --shadow-popover: 0 12px 32px rgba(59, 47, 35, 0.12);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #121210;
+  --bg-panel: #1A1916;
+  --bg-card: #1F1E1A;
+  --bg-quote: #26231D;
+  --text-primary: #E8E3D9;
+  --text-muted: #9E978B;
+  --text-subtle: #7D766B;
+  --border-subtle: #2C2A25;
+  --path-line: #34312A;
+  --accent: #C9A46B;
+  --accent-hover: #D6B47D;
+  --accent-lip: #8D6F42;
+  --accent-soft: #2C261B;
+  --sage: #7BA07E;
+  --sage-soft: #212C22;
+  --highlight-yellow: rgba(201, 164, 107, 0.24);
+  --highlight-coral: rgba(209, 134, 114, 0.24);
+  --highlight-blue: rgba(120, 162, 198, 0.24);
+  --highlight-sage: rgba(123, 160, 126, 0.24);
+  --heat-0: #24221D;
+  --heat-1: #2F3E30;
+  --heat-2: #466149;
+  --heat-3: #648A68;
+  --heat-4: #8BB58F;
+  --shadow-card: 0 3px 0 rgba(0, 0, 0, 0.35);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* Video page always keeps warm cinema sanctuary mood */
+.cinema-surface {
+  --bg-canvas: #121210;
+  --bg-panel: #1A1916;
+  --bg-card: #1F1E1A;
+  --text-primary: #E8E3D9;
+  --text-muted: #9E978B;
+  --text-subtle: #7D766B;
+  --border-subtle: #2C2A25;
+  --accent: #C9A46B;
+  --accent-hover: #D6B47D;
+  --accent-lip: #8D6F42;
+  --accent-soft: #2C261B;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-serif-bible {
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+
+.font-ui {
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+}
+
+.font-mono-ref {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ink-on-paper highlight covering ~82% height of line */
+.ink-highlight {
+  background-image: linear-gradient(
+    transparent 9%,
+    var(--hl-color, var(--highlight-yellow)) 9%,
+    var(--hl-color, var(--highlight-yellow)) 91%,
+    transparent 91%
+  );
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 2px;
+}
+
+/* Apple Music-style gradient edge mask for Animated CC stage */
+.cc-edge-mask {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 16%,
+    black 82%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 16%,
+    black 82%,
+    transparent 100%
+  );
+}
+
+/* Word-by-word karaoke gradient wipe driven by CSS var --word-progress (0%..100%) */
+.karaoke-word {
+  display: inline-block;
+  background-image: linear-gradient(
+    to right,
+    #E8E3D9 var(--word-progress, 0%),
+    #C9A46B var(--word-progress, 0%),
+    rgba(232, 227, 217, 0.36) calc(var(--word-progress, 0%) + 6%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: opacity 160ms ease;
+}
+
+.karaoke-word.is-past {
+  background-image: none;
+  color: #E8E3D9;
+}
+
+.karaoke-word.is-future {
+  background-image: none;
+  color: rgba(232, 227, 217, 0.36);
+}
+
+/* Tactile warm Duolingo-inspired button press */
+.tactile-btn {
+  background: var(--accent);
+  color: #FAF9F6;
+  box-shadow: 0 3px 0 var(--accent-lip);
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 150ms ease;
+}
+.tactile-btn:hover {
+  background: var(--accent-hover);
+}
+.tactile-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--accent-lip);
+}
+
+.tactile-pill {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: transform 110ms ease, box-shadow 110ms ease, border-color 150ms ease;
+}
+.tactile-pill:active {
+  transform: translateY(1.5px);
+}
+
+/* Pilgrim SVG animations */
+@keyframes pilgrimBreath {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2.5px) scaleY(1.025); }
+}
+@keyframes pilgrimWave {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(22deg); }
+}
+@keyframes pilgrimBlink {
+  0%, 46%, 50%, 96%, 100% { transform: scaleY(1); }
+  48%, 98% { transform: scaleY(0.1); }
+}
+@keyframes pilgrimGlow {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.2); }
+}
+@keyframes pilgrimWalkBob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-10px) rotate(4deg); }
+}
+@keyframes pilgrimStepL {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes pilgrimStepR {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-18deg); }
+}
+@keyframes pilgrimJump {
+  0% { transform: scale(1) translateY(0); }
+  35% { transform: scale(1.12, 0.9) translateY(2px); }
+  65% { transform: scale(0.95, 1.08) translateY(-15px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes haloPulse {
+  0%, 100% { transform: scale(1); opacity: 0.48; }
+  50% { transform: scale(1.14); opacity: 0.14; }
+}
+@keyframes dustPuff {
+  0% { opacity: 0.6; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.9) translateY(-8px); }
+}
+
+.pilgrim-body {
+  transform-origin: 50px 88px;
+  animation: pilgrimBreath 2.8s ease-in-out infinite;
+}
+.pilgrim-arm-wave {
+  transform-origin: 31px 58px;
+  animation: pilgrimWave 1.9s ease-in-out infinite;
+}
+.pilgrim-eyes {
+  transform-origin: 50px 36px;
+  animation: pilgrimBlink 4.6s ease-in-out infinite;
+}
+.pilgrim-glow {
+  transform-origin: 73px 66px;
+  animation: pilgrimGlow 2.4s ease-in-out infinite;
+}
+.is-walking .pilgrim-body {
+  animation: pilgrimWalkBob 0.32s ease-in-out infinite;
+}
+.is-walking .pilgrim-leg-l {
+  transform-origin: 42px 76px;
+  animation: pilgrimStepL 0.32s ease-in-out infinite;
+}
+.is-walking .pilgrim-leg-r {
+  transform-origin: 58px 76px;
+  animation: pilgrimStepR 0.32s ease-in-out infinite;
+}
+.is-jumping .pilgrim-body {
+  animation: pilgrimJump 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.halo-ring {
+  transform-origin: center;
+  animation: haloPulse 2.8s ease-in-out infinite;
+}
+.dust-puff {
+  animation: dustPuff 0.62s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pilgrim-body,
+  .pilgrim-arm-wave,
+  .pilgrim-eyes,
+  .pilgrim-glow,
+  .halo-ring,
+  .dust-puff {
+    animation: none !important;
+  }
+  .cc-blur-line {
+    filter: none !important;
+  }
+}

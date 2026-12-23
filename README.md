@@ -19,13 +19,27 @@ Website học Kinh Thánh tập trung vào trải nghiệm đọc và suy ngẫm
 - **Trang 4 — Tùy chỉnh Nhân vật (`/avatar`):** [docs/sketches/v4-avatar-customizer.png](docs/sketches/v4-avatar-customizer.png) · asset gốc: [docs/sketches/pilgrim-character.png](docs/sketches/pilgrim-character.png)
 - *(Lịch sử bản trước: [study-side-by-side.png](docs/sketches/study-side-by-side.png), [video-animated-cc.png](docs/sketches/video-animated-cc.png), [v2-study-minimal.png](docs/sketches/v2-study-minimal.png), [v3-roadmap.png](docs/sketches/v3-roadmap.png))*
 
-## Tech stack đề xuất
+## Chạy local
 
-- **Frontend:** Next.js (App Router) hoặc Vite + React + TypeScript
-- **Styling & UI:** Tailwind CSS v4, Radix UI / shadcn/ui, Lucide Icons
-- **Animation:** CSS transitions (karaoke highlight 60fps) + Framer Motion (indicator, popover, bottom sheet)
-- **State & Storage:** Zustand + `localStorage` / IndexedDB (mở rộng Supabase cho Cloud Sync)
-- **Dữ liệu Kinh Thánh:** [Free Use Bible API (`bible.helloao.org`)](https://bible.helloao.org) (có bản `vie_1934`, miễn phí, không cần API key) hoặc JSON static (`thiagobodruk/bible`, `MaatheusGois/bible`)
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # typecheck + production bundle
+```
+
+## 4 Trang cốt lõi
+
+1. **Lộ trình (`/`)** — Đường cong S-curve kiểu Duolingo trên bảng màu giấy ấm (`#FAF9F6`, `#7C5C38`, `#5E7A61`), nhân vật SVG **Bé Lữ Khách** có animation (idle thở/chớp mắt/vẫy tay/đèn lồng, bước đi dọc đường cong + bụi mờ, bật nhảy + câu thoại vui khi chạm).
+2. **Đọc & Học (`/study`)** — Split-pane co giãn (tab trên mobile), Kinh Thánh song ngữ (`VI` / `EN` / `VI/EN`), highlight mực trên giấy, nút `+ Trích dẫn` trên từng câu và nhúng trích dẫn trực tiếp trong câu trả lời (gồm gợi ý tự động khi gõ `@3:17`).
+3. **Video Study (`/video`)** — Nền than ấm `#121210` + ambient glow, nhúng YouTube IFrame Player API (`cc_load_policy: 0`), phụ đề CC động kiểu Apple Music (depth-of-field blur tự gỡ khi hover, gradient edge mask, karaoke fill, smart auto-scroll), kèm modal `+` dán link YouTube + `.srt`/`.vtt`.
+4. **Hồ sơ & Nhân vật (`/profile`)** — Nhân vật SVG **Bé Lữ Khách** kèm nút cây bút nhỏ đổi màu áo (`Xanh sage` / `Nâu đồng` / `Xanh chàm` / `Be ấm`), chỉnh thông tin cá nhân và bảng lịch đọc **16 tuần kiểu GitHub** theo tông sage dịu.
+
+## Tech stack
+
+- **Frontend:** Vite 6 + React 19 + TypeScript + Tailwind CSS v4
+- **Routing / State:** `react-router-dom` + `zustand` (`persist` localStorage)
+- **Layout / Motion / Icons:** `react-resizable-panels` + `framer-motion` (`reducedMotion="user"`) + `lucide-react`
+- **Fonts (self-host):** `Source Serif 4`, `Be Vietnam Pro`, `JetBrains Mono`
 
 ## Cấu trúc dự kiến
 

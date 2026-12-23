@@ -1,0 +1,30 @@
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
+import { RoadmapPage } from './pages/RoadmapPage';
+import { StudyPage } from './pages/StudyPage';
+import { VideoPage } from './pages/VideoPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { useAppStore } from './store/useAppStore';
+
+export default function App() {
+  const theme = useAppStore((s) => s.theme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<RoadmapPage />} />
+          <Route path="/study" element={<StudyPage />} />
+          <Route path="/video" element={<VideoPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </MotionConfig>
+  );
+}
