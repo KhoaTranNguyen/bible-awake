@@ -5,7 +5,6 @@ import { PilgrimAvatar } from './PilgrimAvatar';
 
 interface TopNavProps {
   rightSlot?: React.ReactNode;
-  cinema?: boolean;
 }
 
 const NAV_ITEMS = [
@@ -14,7 +13,7 @@ const NAV_ITEMS = [
   { to: '/video', label: 'Video' },
 ];
 
-export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
+export function TopNav({ rightSlot }: TopNavProps) {
   const { theme, cycleTheme, profile } = useAppStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,8 +26,8 @@ export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
     <header
       className="sticky top-0 z-30 h-12 border-b backdrop-blur-md transition-colors"
       style={{
-        backgroundColor: cinema ? 'rgba(18, 18, 16, 0.88)' : 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
-        borderColor: cinema ? '#2C2A25' : 'var(--border-subtle)',
+        backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 92%, transparent)',
+        borderColor: 'var(--border-subtle)',
       }}
     >
       <div className="h-full max-w-[1440px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
@@ -37,7 +36,7 @@ export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
           type="button"
           onClick={() => navigate('/')}
           className="font-serif-bible text-sm font-semibold tracking-[0.06em] uppercase whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
-          style={{ color: cinema ? '#E8E3D9' : 'var(--text-primary)' }}
+          style={{ color: 'var(--text-primary)' }}
         >
           Lời Hằng Sống
         </button>
@@ -51,13 +50,7 @@ export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
               end={item.to === '/'}
               className="relative h-full flex items-center text-[13px] font-medium whitespace-nowrap transition-colors"
               style={({ isActive }) => ({
-                color: isActive
-                  ? cinema
-                    ? '#E8E3D9'
-                    : 'var(--text-primary)'
-                  : cinema
-                    ? '#8A8479'
-                    : 'var(--text-muted)',
+                color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
               })}
             >
               {({ isActive }) => (
@@ -66,7 +59,7 @@ export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
                   {isActive && (
                     <span
                       className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full"
-                      style={{ backgroundColor: cinema ? '#C9A46B' : 'var(--accent)' }}
+                      style={{ backgroundColor: 'var(--accent)' }}
                     />
                   )}
                 </>
@@ -85,7 +78,7 @@ export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
             title={`Chế độ màu: ${themeLabel} (bấm để đổi)`}
             aria-label={`Đổi giao diện, hiện tại: ${themeLabel}`}
             className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
-            style={{ color: cinema ? '#9E978B' : 'var(--text-muted)' }}
+            style={{ color: 'var(--text-muted)' }}
           >
             <ThemeIcon size={15} strokeWidth={1.7} />
           </button>
@@ -97,10 +90,10 @@ export function TopNav({ rightSlot, cinema = false }: TopNavProps) {
             aria-label="Mở hồ sơ nhân vật"
             className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
             style={{
-              backgroundColor: cinema ? '#26231D' : 'var(--bg-panel)',
+              backgroundColor: 'var(--bg-panel)',
               border: isProfile
-                ? `2px solid ${cinema ? '#C9A46B' : 'var(--accent)'}`
-                : `1.5px solid ${cinema ? '#3A362E' : 'var(--border-subtle)'}`,
+                ? '2px solid var(--accent)'
+                : '1.5px solid var(--border-subtle)',
             }}
           >
             <PilgrimAvatar outfit={profile.outfit} size={26} compact showShadow={false} />

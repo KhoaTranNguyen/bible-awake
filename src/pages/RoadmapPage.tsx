@@ -5,6 +5,7 @@ import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
 import { ROADMAP_LESSONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
+import { countCompletedLessons, getLessonProgress } from '../lib/progress';
 
 const NODE_COORDS = [
   { x: 200, y: 66 },
@@ -30,9 +31,9 @@ export function RoadmapPage() {
   const {
     profile,
     activeLessonId,
-    completedLessonIds,
+    answers,
+    completedVideoIds,
     setActiveLessonId,
-    toggleLessonComplete,
     setActiveChapterId,
     setActiveVideoId,
   } = useAppStore();
@@ -54,6 +55,7 @@ export function RoadmapPage() {
   const rafRef = useRef<number | null>(null);
   const jumpTimerRef = useRef<number | null>(null);
   const dustIdRef = useRef(0);
+  const nodeRefs = useRef<Record<string, SVGGElement | null>>({});
 
   useEffect(() => {
     return () => {
@@ -82,6 +84,13 @@ export function RoadmapPage() {
     }, 650);
   };
 
+  const scrollNearNode = (lessonId: string) => {
+    const el = nodeRefs.current[lessonId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }
+  };
+
   const walkToLesson = (idx: number) => {
     const lesson = ROADMAP_LESSONS[idx];
     const target = {
@@ -94,6 +103,7 @@ export function RoadmapPage() {
 
     setActiveLessonId(lesson.id);
     setBubble(lesson.quip);
+    scrollNearNode(lesson.id);
 
     if (dist < 10) {
       triggerJump();
@@ -131,14 +141,16 @@ export function RoadmapPage() {
   };
 
   const openLesson = (lesson: (typeof ROADMAP_LESSONS)[number]) => {
+    setActiveLessonId(lesson.id);
     if (lesson.chapterId) setActiveChapterId(lesson.chapterId);
     if (lesson.videoId) setActiveVideoId(lesson.videoId);
     navigate(lesson.route);
   };
 
+  const completedCount = countCompletedLessons(answers, completedVideoIds);
   const activeLesson = ROADMAP_LESSONS[activeIdx];
-  const progressPct = Math.round((completedLessonIds.length / ROADMAP_LESSONS.length) * 100);
-  const isCurrentDone = completedLessonIds.includes(activeLesson.id);
+  const activeProgress = getLessonProgress(activeLesson, answers, completedVideoIds);
+  const progressPct = Math.round((completedCount / ROADMAP_LESSONS.length) * 100);
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
@@ -148,12 +160,12 @@ export function RoadmapPage() {
             className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap"
             style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-panel)' }}
           >
-            {completedLessonIds.length} / {ROADMAP_LESSONS.length} bài
+            {completedCount} / {ROADMAP_LESSONS.length} bài
           </span>
         }
       />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 pb-28">
         {/* Centered Header */}
         <header className="text-center mb-10">
           <p
@@ -177,6 +189,9 @@ export function RoadmapPage() {
               style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent)' }}
             />
           </div>
+          <p className="text-[12px] mt-3" style={{ color: 'var(--text-subtle)' }}>
+            Chạm 1 lần để căn giữa · Chạm đúp để vào bài học
+          </p>
         </header>
 
         {/* Responsive S-Curve + Popover */}
@@ -212,9 +227,10 @@ export function RoadmapPage() {
               {/* Lesson nodes */}
               {ROADMAP_LESSONS.map((lesson, idx) => {
                 const pt = NODE_COORDS[idx];
-                const isDone = completedLessonIds.includes(lesson.id);
+                const prog = getLessonProgress(lesson, answers, completedVideoIds);
+                const isDone = prog.completed;
                 const isActive = idx === activeIdx;
-                const isLocked = idx === ROADMAP_LESSONS.length - 1 && completedLessonIds.length < 4;
+                const isLocked = idx === ROADMAP_LESSONS.length - 1 && completedCount < 3;
 
                 const radius = isActive ? 29 : 24;
                 const fill = isActive
@@ -230,13 +246,17 @@ export function RoadmapPage() {
                     ? 'var(--sage)'
                     : 'var(--path-line)';
                 const iconColor = isActive || isDone ? '#FAF9F6' : 'var(--text-subtle)';
-                const labelRight = idx % 2 === 1 ? pt.x + 38 : pt.x + 38;
+                const labelX = pt.x + 38;
 
                 return (
                   <g
                     key={lesson.id}
+                    ref={(el) => {
+                      nodeRefs.current[lesson.id] = el;
+                    }}
                     className="cursor-pointer group"
                     onClick={() => walkToLesson(idx)}
+                    onDoubleClick={() => openLesson(lesson)}
                   >
                     {isActive && (
                       <circle
@@ -280,7 +300,7 @@ export function RoadmapPage() {
                     </foreignObject>
 
                     <text
-                      x={labelRight}
+                      x={labelX}
                       y={pt.y - 3}
                       fontSize="14"
                       fontWeight="600"
@@ -288,7 +308,7 @@ export function RoadmapPage() {
                     >
                       {lesson.title}
                     </text>
-                    <text x={labelRight} y={pt.y + 14} fontSize="12" fill="var(--text-muted)">
+                    <text x={labelX} y={pt.y + 14} fontSize="12" fill="var(--text-muted)">
                       {lesson.subtitle}
                     </text>
                   </g>
@@ -322,50 +342,52 @@ export function RoadmapPage() {
             </div>
           </div>
 
-          {/* Active lesson popover card — shifts cleanly aside on desktop */}
+          {/* Active lesson popover card — automatic progress only (no manual check) */}
           <aside
-            className="mt-6 md:mt-0 md:fixed md:right-8 md:bottom-8 lg:right-14 lg:bottom-12 w-full md:w-[290px] rounded-2xl border p-5 transition-all"
+            className="mt-6 md:mt-0 md:fixed md:right-8 md:bottom-8 lg:right-14 lg:bottom-12 w-full md:w-[300px] rounded-2xl border p-5 transition-all"
             style={{
               backgroundColor: 'var(--bg-card)',
               borderColor: 'var(--border-subtle)',
               boxShadow: 'var(--shadow-popover)',
             }}
           >
-            <p
-              className="font-mono-ref text-[10px] tracking-[0.16em] uppercase mb-1.5"
-              style={{ color: 'var(--text-subtle)' }}
-            >
-              Bài {activeLesson.index} · {activeLesson.type === 'video' ? 'Video' : 'Đọc & Học'}
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <p
+                className="font-mono-ref text-[10px] tracking-[0.16em] uppercase"
+                style={{ color: 'var(--text-subtle)' }}
+              >
+                Bài {activeLesson.index} · {activeLesson.type === 'video' ? 'Video' : 'Đọc & Học'}
+              </p>
+              {activeProgress.completed && (
+                <span
+                  className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: 'var(--sage-soft)', color: 'var(--sage)' }}
+                >
+                  <Check size={11} strokeWidth={2.5} />
+                  Xong
+                </span>
+              )}
+            </div>
+
             <h2
-              className="font-serif-bible text-lg font-semibold leading-snug mb-4"
+              className="font-serif-bible text-lg font-semibold leading-snug mb-1.5"
               style={{ color: 'var(--text-primary)' }}
             >
               {activeLesson.title} — <span className="whitespace-nowrap">{activeLesson.subtitle}</span>
             </h2>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => openLesson(activeLesson)}
-                className="tactile-btn flex-1 inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
-              >
-                {activeLesson.type === 'video' ? 'Xem video' : 'Tiếp tục học'}
-                <ArrowRight size={14} strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleLessonComplete(activeLesson.id)}
-                title={isCurrentDone ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu đã hoàn thành'}
-                className="tactile-pill w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
-                style={{
-                  color: isCurrentDone ? 'var(--sage)' : 'var(--text-muted)',
-                  borderColor: isCurrentDone ? 'var(--sage)' : 'var(--border-subtle)',
-                  backgroundColor: isCurrentDone ? 'var(--sage-soft)' : 'var(--bg-card)',
-                }}
-              >
-                <Check size={15} strokeWidth={2.2} />
-              </button>
-            </div>
+
+            <p className="text-[12px] mb-4" style={{ color: 'var(--text-muted)' }}>
+              {activeProgress.label}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => openLesson(activeLesson)}
+              className="tactile-btn w-full inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold px-4 py-2.5 rounded-full cursor-pointer"
+            >
+              {activeLesson.type === 'video' ? 'Xem video' : activeProgress.completed ? 'Xem lại bài học' : 'Tiếp tục học'}
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
           </aside>
         </div>
       </main>

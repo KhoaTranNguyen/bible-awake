@@ -235,8 +235,8 @@ export const ROADMAP_LESSONS: RoadmapLesson[] = [
 export const VIDEO_LESSONS: VideoLesson[] = [
   {
     id: 'john-3-light',
-    youtubeId: 'G-2e9mHS7E8',
-    title: 'Phúc Âm Giăng — Ánh Sáng & Tái Sinh',
+    youtubeId: 'RUfh_wOsauk',
+    title: 'Phúc Âm Giăng — Ánh Sáng & Tái Sinh (Phần 2)',
     reference: 'Giăng 3:1–21',
     durationSec: 492,
     cues: [
@@ -293,7 +293,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
   },
   {
     id: 'john-overview',
-    youtubeId: 'G-2e9mHS7E8',
+    youtubeId: 'G-2e9mMf7E8',
     title: 'Tổng quan Phúc Âm Giăng (Phần 1)',
     reference: 'Giăng 1–12',
     durationSec: 492,

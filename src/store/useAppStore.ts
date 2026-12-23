@@ -36,7 +36,7 @@ interface AppState {
   activeChapterId: string;
   activeQuestionId: string;
   activeLessonId: string;
-  completedLessonIds: string[];
+  completedVideoIds: string[];
   highlights: Record<string, boolean>; // key: `${chapterId}:${verse}`
   answers: Record<string, StudyAnswer>;
   profile: UserProfile;
@@ -51,7 +51,7 @@ interface AppState {
   setActiveChapterId: (id: string) => void;
   setActiveQuestionId: (id: string) => void;
   setActiveLessonId: (id: string) => void;
-  toggleLessonComplete: (id: string) => void;
+  markVideoCompleted: (videoId: string) => void;
   toggleHighlight: (chapterId: string, verse: number) => void;
   updateAnswerText: (questionId: string, text: string) => void;
   addCitation: (questionId: string, citation: VerseCitation) => void;
@@ -73,7 +73,7 @@ export const useAppStore = create<AppState>()(
       activeChapterId: 'john-3',
       activeQuestionId: 'q-john3-2',
       activeLessonId: 'john-3-study',
-      completedLessonIds: ['john-1-study', 'john-1-video'],
+      completedVideoIds: ['john-overview'],
       highlights: {
         'john-3:16': true,
       },
@@ -114,15 +114,12 @@ export const useAppStore = create<AppState>()(
       setActiveChapterId: (activeChapterId) => set({ activeChapterId }),
       setActiveQuestionId: (activeQuestionId) => set({ activeQuestionId }),
       setActiveLessonId: (activeLessonId) => set({ activeLessonId }),
-      toggleLessonComplete: (id) =>
-        set((s) => {
-          const exists = s.completedLessonIds.includes(id);
-          return {
-            completedLessonIds: exists
-              ? s.completedLessonIds.filter((x) => x !== id)
-              : [...s.completedLessonIds, id],
-          };
-        }),
+      markVideoCompleted: (videoId) =>
+        set((s) =>
+          s.completedVideoIds.includes(videoId)
+            ? s
+            : { completedVideoIds: [...s.completedVideoIds, videoId] },
+        ),
       toggleHighlight: (chapterId, verse) =>
         set((s) => {
           const key = `${chapterId}:${verse}`;

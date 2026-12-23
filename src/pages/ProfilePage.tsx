@@ -5,6 +5,7 @@ import { TopNav } from '../components/TopNav';
 import { OUTFIT_PALETTES, PilgrimAvatar } from '../components/PilgrimAvatar';
 import { useAppStore } from '../store/useAppStore';
 import { ROADMAP_LESSONS } from '../data/seedData';
+import { countCompletedLessons } from '../lib/progress';
 
 const QUIPS = [
   'Hôm nay đọc Giăng 3 nhé! 😆',
@@ -16,8 +17,9 @@ const QUIPS = [
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { profile, activity, activeLessonId, completedLessonIds, updateProfile, cycleOutfit } =
+  const { profile, activity, activeLessonId, answers, completedVideoIds, updateProfile, cycleOutfit } =
     useAppStore();
+  const completedCount = countCompletedLessons(answers, completedVideoIds);
 
   const [characterName, setCharacterName] = useState(profile.characterName);
   const [displayName, setDisplayName] = useState(profile.displayName);
@@ -78,7 +80,7 @@ export function ProfilePage() {
             className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap hidden sm:inline-flex"
             style={{ color: 'var(--sage)', backgroundColor: 'var(--sage-soft)' }}
           >
-            {completedLessonIds.length} bài đã học
+            {completedCount} bài đã học
           </span>
         }
       />

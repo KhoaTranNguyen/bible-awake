@@ -14,7 +14,7 @@ Website học Kinh Thánh tập trung vào trải nghiệm đọc và suy ngẫm
 - Ý tưởng UI/UX, bảng màu, typography, kiến trúc kỹ thuật và lộ trình MVP: [docs/CONCEPT.md](docs/CONCEPT.md)
 - Frontier UI/UX Blueprint (benchmark từ Readwise Reader, Dwell, BibleProject, Apple Music Lyrics, Descript & Snipd): [docs/FRONTIER_UX_BLUEPRINT.md](docs/FRONTIER_UX_BLUEPRINT.md)
 - **Trang 1 — Lộ trình (`/`, Duolingo-style + nhân vật Lữ khách):** [docs/sketches/v4-roadmap-avatar.png](docs/sketches/v4-roadmap-avatar.png)
-- **Trang 2 — Đọc & Học (`/study`, kèm trích dẫn câu Kinh Thánh):** [docs/sketches/v3-study-cite.png](docs/sketches/v3-study-cite.png)
+- **Trang 2 — Đọc & Học (`/study`, kèm trích dẫn & Flashcard Deck):** [docs/sketches/v5-study-flashcards.png](docs/sketches/v5-study-flashcards.png) · bản cũ: [docs/sketches/v3-study-cite.png](docs/sketches/v3-study-cite.png)
 - **Trang 3 — Video Study (`/video`, Animated CC Cinema):** [docs/sketches/v2-video-minimal.png](docs/sketches/v2-video-minimal.png)
 - **Trang 4 — Tùy chỉnh Nhân vật (`/avatar`):** [docs/sketches/v4-avatar-customizer.png](docs/sketches/v4-avatar-customizer.png) · asset gốc: [docs/sketches/pilgrim-character.png](docs/sketches/pilgrim-character.png)
 - *(Lịch sử bản trước: [study-side-by-side.png](docs/sketches/study-side-by-side.png), [video-animated-cc.png](docs/sketches/video-animated-cc.png), [v2-study-minimal.png](docs/sketches/v2-study-minimal.png), [v3-roadmap.png](docs/sketches/v3-roadmap.png))*

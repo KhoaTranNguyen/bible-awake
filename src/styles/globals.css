@@ -88,19 +88,8 @@
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
-/* Video page always keeps warm cinema sanctuary mood */
+/* Theme-aware Video page surface (follows Light / Sepia / Dark seamlessly) */
 .cinema-surface {
-  --bg-canvas: #121210;
-  --bg-panel: #1A1916;
-  --bg-card: #1F1E1A;
-  --text-primary: #E8E3D9;
-  --text-muted: #9E978B;
-  --text-subtle: #7D766B;
-  --border-subtle: #2C2A25;
-  --accent: #C9A46B;
-  --accent-hover: #D6B47D;
-  --accent-lip: #8D6F42;
-  --accent-soft: #2C261B;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
 }
@@ -167,9 +156,9 @@
   display: inline-block;
   background-image: linear-gradient(
     to right,
-    #E8E3D9 var(--word-progress, 0%),
-    #C9A46B var(--word-progress, 0%),
-    rgba(232, 227, 217, 0.36) calc(var(--word-progress, 0%) + 6%)
+    var(--text-primary) var(--word-progress, 0%),
+    var(--accent) var(--word-progress, 0%),
+    color-mix(in srgb, var(--text-primary) 34%, transparent) calc(var(--word-progress, 0%) + 6%)
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -179,12 +168,12 @@
 
 .karaoke-word.is-past {
   background-image: none;
-  color: #E8E3D9;
+  color: var(--text-primary);
 }
 
 .karaoke-word.is-future {
   background-image: none;
-  color: rgba(232, 227, 217, 0.36);
+  color: color-mix(in srgb, var(--text-primary) 34%, transparent);
 }
 
 /* Tactile warm Duolingo-inspired button press */

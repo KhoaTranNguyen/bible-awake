@@ -50,6 +50,7 @@ export function VideoPage() {
     activeVideoId,
     setActiveVideoId,
     addCustomVideo,
+    markVideoCompleted,
   } = useAppStore();
 
   const allVideos = useMemo(() => [...customVideos, ...VIDEO_LESSONS], [customVideos]);
@@ -119,6 +120,10 @@ export function VideoPage() {
         events: {
           onStateChange: (e) => {
             setIsPlaying(e.data === window.YT?.PlayerState.PLAYING);
+            // YT.PlayerState.ENDED === 0 -> auto-mark video completed!
+            if (e.data === 0) {
+              markVideoCompleted(video.id);
+            }
           },
         },
       });
@@ -163,7 +168,13 @@ export function VideoPage() {
       const player = playerRef.current;
       if (player && typeof player.getCurrentTime === 'function') {
         const t = player.getCurrentTime();
-        if (Number.isFinite(t)) setCurrentTime(t);
+        const dur = typeof player.getDuration === 'function' ? player.getDuration() : video.durationSec;
+        if (Number.isFinite(t)) {
+          setCurrentTime(t);
+          if (dur > 0 && t / dur >= 0.92) {
+            markVideoCompleted(video.id);
+          }
+        }
       } else {
         const dt = (now - lastLocal) / 1000;
         lastLocal = now;
@@ -273,7 +284,6 @@ export function VideoPage() {
       </div>
 
       <TopNav
-        cinema
         rightSlot={
           <div className="flex items-center gap-2">
             <button
@@ -281,8 +291,8 @@ export function VideoPage() {
               onClick={() => setImportOpen(true)}
               title="Dán link YouTube + phụ đề SRT/VTT"
               aria-label="Thêm video mới"
-              className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-white/10"
-              style={{ color: '#9E978B' }}
+              className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-75"
+              style={{ color: 'var(--text-muted)' }}
             >
               <Plus size={15} strokeWidth={1.9} />
             </button>
@@ -292,12 +302,12 @@ export function VideoPage() {
               onClick={cycleSubtitleMode}
               className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full border cursor-pointer whitespace-nowrap transition-colors"
               style={{
-                backgroundColor: '#1F1E1A',
-                borderColor: '#34312A',
-                color: '#E8E3D9',
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
               }}
             >
-              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: '#C9A46B' }} />
+              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
               {subtitleMode === 'bilingual' ? 'Song ngữ' : subtitleMode.toUpperCase()}
             </button>
           </div>
@@ -308,8 +318,8 @@ export function VideoPage() {
         {/* 16:9 YouTube Player Frame */}
         <section>
           <div
-            className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black"
-            style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+            className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
+            style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div ref={playerHostRef} className="w-full h-full" />
           </div>
@@ -317,7 +327,7 @@ export function VideoPage() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <h1
               className="font-serif-bible text-xl sm:text-2xl font-medium tracking-tight"
-              style={{ color: '#E8E3D9' }}
+              style={{ color: 'var(--text-primary)' }}
             >
               {video.title}
             </h1>
@@ -334,8 +344,12 @@ export function VideoPage() {
                     setIsPlaying(true);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer transition-colors hover:bg-white/5"
-                style={{ borderColor: '#2C2A25', color: '#E8E3D9' }}
+                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer transition-colors hover:opacity-80"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                  backgroundColor: 'var(--bg-card)',
+                }}
               >
                 {isPlaying ? <Pause size={12} /> : <Play size={12} />}
                 <span className="font-mono-ref">{formatTimestamp(currentTime)}</span>
@@ -343,11 +357,11 @@ export function VideoPage() {
             </div>
           </div>
 
-          {/* Ultra-thin amber scrub preview bar */}
-          <div className="mt-3 h-[2px] w-full rounded-full overflow-hidden" style={{ backgroundColor: '#2C2A25' }}>
+          {/* Ultra-thin accent scrub preview bar */}
+          <div className="mt-3 h-[2px] w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border-subtle)' }}>
             <div
               className="h-full transition-all duration-150"
-              style={{ width: `${progressRatio}%`, backgroundColor: '#C9A46B' }}
+              style={{ width: `${progressRatio}%`, backgroundColor: 'var(--accent)' }}
             />
           </div>
         </section>
@@ -404,14 +418,17 @@ export function VideoPage() {
                 >
                   <span
                     className="font-mono-ref text-[11px] shrink-0 hidden sm:inline-block w-11"
-                    style={{ color: isActive ? '#C9A46B' : '#7D766B' }}
+                    style={{ color: isActive ? 'var(--accent)' : 'var(--text-subtle)' }}
                   >
                     {formatTimestamp(cue.start)}
                   </span>
 
                   <div className="flex-1 max-w-[46ch]">
                     {subtitleMode !== 'en' && (
-                      <p className="text-[21px] sm:text-[25px] leading-[1.42] font-semibold tracking-tight">
+                      <p
+                        className="text-[21px] sm:text-[25px] leading-[1.42] font-semibold tracking-tight"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
                         {isActive && cue.wordsVi
                           ? cue.wordsVi.map((w, wi) => {
                               const isPast = currentTime >= w.end;
@@ -440,7 +457,10 @@ export function VideoPage() {
                     )}
 
                     {subtitleMode === 'en' && (
-                      <p className="text-[21px] sm:text-[24px] leading-[1.42] font-semibold tracking-tight" style={{ color: '#E8E3D9' }}>
+                      <p
+                        className="text-[21px] sm:text-[24px] leading-[1.42] font-semibold tracking-tight"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
                         {cue.en ?? cue.vi}
                       </p>
                     )}
@@ -448,7 +468,7 @@ export function VideoPage() {
                     {subtitleMode === 'bilingual' && cue.en && (
                       <p
                         className="text-[14px] sm:text-[15px] italic mt-1.5 leading-relaxed"
-                        style={{ color: isActive ? 'rgba(232,227,217,0.72)' : 'rgba(232,227,217,0.45)' }}
+                        style={{ color: isActive ? 'var(--text-muted)' : 'var(--text-subtle)' }}
                       >
                         {cue.en}
                       </p>
@@ -465,9 +485,10 @@ export function VideoPage() {
               onClick={resumeSync}
               className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[12px] px-3.5 py-1.5 rounded-full border cursor-pointer backdrop-blur-md transition-opacity"
               style={{
-                backgroundColor: 'rgba(26, 25, 22, 0.9)',
-                borderColor: '#3A362E',
-                color: '#C9A46B',
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--accent)',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
               ↓ Quay lại đoạn đang phát
