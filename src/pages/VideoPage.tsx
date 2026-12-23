@@ -18,6 +18,8 @@ declare global {
       Player: new (
         el: string | HTMLElement,
         config: {
+          width?: string | number;
+          height?: string | number;
           videoId: string;
           playerVars?: Record<string, number | string>;
           events?: {
@@ -110,6 +112,8 @@ export function VideoPage() {
       playerHostRef.current.appendChild(mountNode);
 
       playerRef.current = new window.YT.Player(mountNode, {
+        width: '100%',
+        height: '100%',
         videoId: video.youtubeId,
         playerVars: {
           controls: 1,
@@ -321,7 +325,7 @@ export function VideoPage() {
             className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
-            <div ref={playerHostRef} className="w-full h-full" />
+            <div ref={playerHostRef} className="yt-player-host absolute inset-0 w-full h-full" />
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
