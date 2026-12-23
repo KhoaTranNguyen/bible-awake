@@ -200,11 +200,11 @@ export function StudyPage() {
                   }}
                 />
 
-                {/* Single subtle + Trích dẫn pill pushed cleanly above the line */}
+                {/* Single subtle + Trích dẫn pill (visible gently on touch devices, hover on desktop) */}
                 <button
                   type="button"
                   onClick={() => handleCiteVerse(v)}
-                  className="absolute -top-6 right-0 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                  className="absolute -top-6 right-0 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border opacity-85 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-subtle)',
@@ -613,32 +613,43 @@ export function StudyPage() {
         </PanelGroup>
       </div>
 
-      {/* Mobile Tabbed View */}
-      <div className="flex md:hidden flex-1 min-h-0 flex-col">
-        <div className="flex-1 min-h-0">{mobileTab === 'bible' ? biblePane : flashcardPane}</div>
+      {/* Mobile Top Segmented Switch + Scrollable Pane (clears MobileBottomNav) */}
+      <div className="flex md:hidden flex-1 min-h-0 flex-col pb-14">
         <div
-          className="h-12 border-t grid grid-cols-2 text-[13px] font-medium"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+          className="px-4 py-2 border-b shrink-0"
+          style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
         >
-          <button
-            type="button"
-            onClick={() => setMobileTab('bible')}
-            style={{
-              color: mobileTab === 'bible' ? 'var(--accent)' : 'var(--text-muted)',
-            }}
+          <div
+            className="grid grid-cols-2 p-1 rounded-full text-[12.5px] font-semibold"
+            style={{ backgroundColor: 'var(--bg-panel)' }}
           >
-            Kinh Thánh
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileTab('questions')}
-            style={{
-              color: mobileTab === 'questions' ? 'var(--accent)' : 'var(--text-muted)',
-            }}
-          >
-            Thẻ hỏi ({doneCount}/{chapterQuestions.length})
-          </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('bible')}
+              className="py-1.5 rounded-full transition-colors cursor-pointer"
+              style={{
+                backgroundColor: mobileTab === 'bible' ? 'var(--bg-card)' : 'transparent',
+                color: mobileTab === 'bible' ? 'var(--text-primary)' : 'var(--text-muted)',
+                boxShadow: mobileTab === 'bible' ? 'var(--shadow-card)' : 'none',
+              }}
+            >
+              Kinh Thánh
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('questions')}
+              className="py-1.5 rounded-full transition-colors cursor-pointer"
+              style={{
+                backgroundColor: mobileTab === 'questions' ? 'var(--bg-card)' : 'transparent',
+                color: mobileTab === 'questions' ? 'var(--accent)' : 'var(--text-muted)',
+                boxShadow: mobileTab === 'questions' ? 'var(--shadow-card)' : 'none',
+              }}
+            >
+              Thẻ hỏi ({doneCount}/{chapterQuestions.length})
+            </button>
+          </div>
         </div>
+        <div className="flex-1 min-h-0">{mobileTab === 'bible' ? biblePane : flashcardPane}</div>
       </div>
     </div>
   );

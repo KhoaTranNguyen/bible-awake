@@ -41,8 +41,8 @@ export function TopNav({ rightSlot }: TopNavProps) {
           Lời Hằng Sống
         </button>
 
-        {/* Center 3-page navigation */}
-        <nav className="flex items-center gap-5 sm:gap-7 h-full" aria-label="Điều hướng chính">
+        {/* Center 3-page navigation (desktop/tablet; mobile uses MobileBottomNav) */}
+        <nav className="hidden md:flex items-center gap-7 h-full" aria-label="Điều hướng chính">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}

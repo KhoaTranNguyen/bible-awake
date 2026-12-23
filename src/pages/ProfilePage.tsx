@@ -85,7 +85,7 @@ export function ProfilePage() {
         }
       />
 
-      <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 sm:px-6 py-7 sm:py-14 pb-24 md:pb-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
           {/* LEFT: Playful Character Stage with single pencil button */}
           <section className="md:col-span-5 flex flex-col items-center">

@@ -165,7 +165,7 @@ export function RoadmapPage() {
         }
       />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 pb-28">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-14 pb-48 md:pb-28">
         {/* Centered Header */}
         <header className="text-center mb-10">
           <p
@@ -342,16 +342,16 @@ export function RoadmapPage() {
             </div>
           </div>
 
-          {/* Active lesson popover card — automatic progress only (no manual check) */}
+          {/* Active lesson card — compact sticky sheet above mobile bottom nav; floating corner card on desktop */}
           <aside
-            className="mt-6 md:mt-0 md:fixed md:right-8 md:bottom-8 lg:right-14 lg:bottom-12 w-full md:w-[300px] rounded-2xl border p-5 transition-all"
+            className="fixed bottom-[64px] inset-x-3 z-30 md:bottom-8 md:left-auto md:right-8 lg:right-14 lg:bottom-12 md:w-[300px] rounded-2xl border p-3.5 md:p-5 transition-all"
             style={{
               backgroundColor: 'var(--bg-card)',
               borderColor: 'var(--border-subtle)',
               boxShadow: 'var(--shadow-popover)',
             }}
           >
-            <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1">
               <p
                 className="font-mono-ref text-[10px] tracking-[0.16em] uppercase"
                 style={{ color: 'var(--text-subtle)' }}
@@ -369,25 +369,29 @@ export function RoadmapPage() {
               )}
             </div>
 
-            <h2
-              className="font-serif-bible text-lg font-semibold leading-snug mb-1.5"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {activeLesson.title} — <span className="whitespace-nowrap">{activeLesson.subtitle}</span>
-            </h2>
+            <div className="flex items-center justify-between gap-3 md:block">
+              <div className="min-w-0">
+                <h2
+                  className="font-serif-bible text-[15px] md:text-lg font-semibold leading-snug truncate md:whitespace-normal md:mb-1.5"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {activeLesson.title} — <span className="whitespace-nowrap">{activeLesson.subtitle}</span>
+                </h2>
 
-            <p className="text-[12px] mb-4" style={{ color: 'var(--text-muted)' }}>
-              {activeProgress.label}
-            </p>
+                <p className="text-[11.5px] md:text-[12px] md:mb-4 truncate" style={{ color: 'var(--text-muted)' }}>
+                  {activeProgress.label}
+                </p>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => openLesson(activeLesson)}
-              className="tactile-btn w-full inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold px-4 py-2.5 rounded-full cursor-pointer"
-            >
-              {activeLesson.type === 'video' ? 'Xem video' : activeProgress.completed ? 'Xem lại bài học' : 'Tiếp tục học'}
-              <ArrowRight size={14} strokeWidth={2} />
-            </button>
+              <button
+                type="button"
+                onClick={() => openLesson(activeLesson)}
+                className="tactile-btn shrink-0 md:w-full inline-flex items-center justify-center gap-1.5 text-[12.5px] md:text-[13px] font-semibold px-3.5 md:px-4 py-2 md:py-2.5 rounded-full cursor-pointer whitespace-nowrap"
+              >
+                {activeLesson.type === 'video' ? 'Xem' : activeProgress.completed ? 'Xem lại' : 'Học tiếp'}
+                <ArrowRight size={14} strokeWidth={2} />
+              </button>
+            </div>
           </aside>
         </div>
       </main>

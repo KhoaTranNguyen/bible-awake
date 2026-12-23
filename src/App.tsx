@@ -5,6 +5,7 @@ import { RoadmapPage } from './pages/RoadmapPage';
 import { StudyPage } from './pages/StudyPage';
 import { VideoPage } from './pages/VideoPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { useAppStore } from './store/useAppStore';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <MobileBottomNav />
       </BrowserRouter>
     </MotionConfig>
   );

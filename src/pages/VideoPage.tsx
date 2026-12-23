@@ -318,9 +318,12 @@ export function VideoPage() {
         }
       />
 
-      <main className="relative z-10 flex-1 w-full max-w-[920px] mx-auto px-4 sm:px-6 pt-6 pb-10 flex flex-col">
-        {/* 16:9 YouTube Player Frame */}
-        <section>
+      <main className="relative z-10 flex-1 w-full max-w-[920px] mx-auto px-3 sm:px-6 pt-3 sm:pt-6 pb-20 md:pb-10 flex flex-col">
+        {/* 16:9 YouTube Player Frame (sticky on phone while thumb-scrolling CC) */}
+        <section
+          className="sticky top-12 z-20 md:static pt-1 pb-2 md:p-0"
+          style={{ backgroundColor: 'var(--bg-canvas)' }}
+        >
           <div
             className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
             style={{ borderColor: 'var(--border-subtle)' }}
@@ -377,7 +380,7 @@ export function VideoPage() {
             onScroll={handleUserScroll}
             onMouseEnter={() => setHoveringCC(true)}
             onMouseLeave={() => setHoveringCC(false)}
-            className="cc-edge-mask h-[300px] sm:h-[330px] overflow-y-auto px-2 sm:px-6 py-16 space-y-6 scroll-smooth"
+            className="cc-edge-mask h-[52vh] min-h-[260px] md:h-[330px] overflow-y-auto px-2 sm:px-6 py-12 sm:py-16 space-y-5 sm:space-y-6 scroll-smooth"
             style={{ scrollbarWidth: 'none' }}
           >
             {enrichedCues.map((cue, idx) => {
