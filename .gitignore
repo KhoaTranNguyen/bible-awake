@@ -8,11 +8,13 @@ dist/
 .next/
 out/
 build/
+.aws-sam/
 
-# Environment
+# Environment & local secrets
 .env
 .env.local
 .env.*.local
+.key/
 
 # Logs & OS
 *.log

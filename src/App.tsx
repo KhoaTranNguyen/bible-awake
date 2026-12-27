@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
 import { RequireAuth, RequireStaff } from './components/RouteGuard';
 import { LandingPage } from './pages/LandingPage';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { StudyPage } from './pages/StudyPage';
 import { VideoPage } from './pages/VideoPage';
@@ -26,6 +27,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
             <Route
               path="/roadmap"
               element={

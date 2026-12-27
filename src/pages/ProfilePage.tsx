@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bookmark, Check, Pencil } from 'lucide-react';
+import { ArrowRight, Bookmark, Check, LogOut, Pencil, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
-import { GoogleAuthButton } from '../components/GoogleAuthButton';
+import { useAuth } from '../context/AuthContext';
+import { isAwsConfigured } from '../lib/awsAuth';
+import { awsApi, isAwsApiConfigured } from '../lib/apiClient';
 import { OUTFIT_PALETTES, PilgrimAvatar } from '../components/PilgrimAvatar';
 import { useAppStore } from '../store/useAppStore';
 import { ROADMAP_LESSONS } from '../data/seedData';
@@ -11,6 +13,7 @@ import {
   CURRICULUM_TOTAL_LESSONS,
   type LessonTemplate,
 } from '../data/curriculumTemplate';
+import type { YouthGroupId } from '../types';
 import { countCompletedLessons, getCurriculumLessonProgress } from '../lib/progress';
 
 const QUIPS = [
@@ -88,6 +91,7 @@ function buildCurriculumWeeks(
 
 export function ProfilePage() {
   const navigate = useNavigate();
+  const auth = useAuth();
   const {
     profile,
     activeLessonId,
@@ -99,17 +103,21 @@ export function ProfilePage() {
   } = useAppStore();
   const completedCount = countCompletedLessons(answers, completedVideoIds);
 
-  const [characterName, setCharacterName] = useState(profile.characterName);
   const [displayName, setDisplayName] = useState(profile.displayName);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(profile.displayName);
   const [bio, setBio] = useState(profile.bio);
+  const [editingBio, setEditingBio] = useState(false);
+  const [bioDraft, setBioDraft] = useState(profile.bio);
   const [email, setEmail] = useState(profile.email);
 
   useEffect(() => {
-    setCharacterName(profile.characterName);
     setDisplayName(profile.displayName);
+    setNameDraft(profile.displayName);
     setBio(profile.bio);
+    setBioDraft(profile.bio);
     setEmail(profile.email);
-  }, [profile.characterName, profile.displayName, profile.bio, profile.email]);
+  }, [profile.displayName, profile.bio, profile.email]);
   const [saved, setSaved] = useState(false);
   const [jumping, setJumping] = useState(false);
   const [quipIdx, setQuipIdx] = useState(0);
@@ -133,17 +141,34 @@ export function ProfilePage() {
     });
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const commitName = () => {
+    const nextDisplayName = nameDraft.trim() || 'Người học';
+    setDisplayName(nextDisplayName);
+    setEditingName(false);
     updateProfile({
-      characterName: characterName.trim() || 'Bé Lữ Khách',
-      displayName: displayName.trim() || 'Người học',
+      characterName: nextDisplayName,
+      displayName: nextDisplayName,
       bio: bio.trim(),
       email: email.trim(),
     });
+    if (isAwsConfigured && isAwsApiConfigured && auth.isStaff) {
+      awsApi.updateMe({ name: nextDisplayName, outfit: profile.outfit }).catch(() => {});
+    }
     setSaved(true);
     triggerPoke();
     window.setTimeout(() => setSaved(false), 1800);
+  };
+
+  const commitBio = () => {
+    const nextBio = bioDraft.trim();
+    setBio(nextBio);
+    setEditingBio(false);
+    updateProfile({
+      characterName: displayName.trim() || 'Người học',
+      displayName: displayName.trim() || 'Người học',
+      bio: nextBio,
+      email: email.trim(),
+    });
   };
 
   const getCellStyle = (status: CalendarDay['status']) => {
@@ -157,15 +182,12 @@ export function ProfilePage() {
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
       <TopNav
         rightSlot={
-          <div className="flex items-center gap-2">
-            <GoogleAuthButton />
-            <span
-              className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap hidden sm:inline-flex"
-              style={{ color: 'var(--sage)', backgroundColor: 'var(--sage-soft)' }}
-            >
-              {completedCount} / {CURRICULUM_TOTAL_LESSONS} bài
-            </span>
-          </div>
+          <span
+            className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap hidden sm:inline-flex"
+            style={{ color: 'var(--sage)', backgroundColor: 'var(--sage-soft)' }}
+          >
+            {completedCount} / {CURRICULUM_TOTAL_LESSONS} bài
+          </span>
         }
       />
 
@@ -216,13 +238,85 @@ export function ProfilePage() {
               </button>
             </div>
 
-            <div className="text-center space-y-1.5">
-              <h1
-                className="font-serif-bible text-2xl font-semibold"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {characterName.trim() || profile.characterName}
-              </h1>
+            <div className="flex flex-col items-center text-center gap-1.5">
+              {editingName ? (
+                <div className="flex items-center justify-center gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitName();
+                      if (e.key === 'Escape') {
+                        setNameDraft(displayName);
+                        setEditingName(false);
+                      }
+                    }}
+                    className="w-44 px-3 py-1.5 text-center text-base font-semibold rounded-xl border outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-card)',
+                      borderColor: 'var(--accent)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={commitName}
+                    aria-label="Lưu tên hiển thị"
+                    className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent)', color: '#FAF9F6' }}
+                  >
+                    <Check size={14} strokeWidth={2.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNameDraft(displayName);
+                      setEditingName(false);
+                    }}
+                    aria-label="Hủy sửa tên"
+                    className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer border"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <div className="inline-flex items-center justify-center gap-1.5">
+                  <h1
+                    className="font-serif-bible text-2xl font-semibold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {displayName.trim() || profile.displayName || 'Người học'}
+                  </h1>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNameDraft(displayName || profile.displayName || '');
+                      setEditingName(true);
+                    }}
+                    title="Đổi tên hiển thị"
+                    aria-label="Đổi tên hiển thị"
+                    className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer hover:opacity-80"
+                    style={{ backgroundColor: 'var(--bg-panel)', color: 'var(--text-muted)' }}
+                  >
+                    <Pencil size={13} strokeWidth={2} />
+                  </button>
+                  {saved && (
+                    <span
+                      className="inline-flex items-center text-[11px] font-medium"
+                      style={{ color: 'var(--sage)' }}
+                    >
+                      <Check size={13} strokeWidth={2.5} />
+                    </span>
+                  )}
+                </div>
+              )}
               <p
                 className="inline-flex items-center gap-1.5 font-mono-ref text-[11px] px-3 py-1 rounded-full"
                 style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
@@ -258,6 +352,79 @@ export function ProfilePage() {
                 </button>
               </div>
 
+              {/* Personal Anchor Note (merged from former "Giới thiệu ngắn" input) */}
+              <div
+                className="rounded-2xl border px-3.5 py-2.5 space-y-1"
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="font-mono-ref text-[10px] font-medium uppercase tracking-[0.12em]"
+                    style={{ color: 'var(--text-subtle)' }}
+                  >
+                    Câu châm ngôn cá nhân
+                  </span>
+                  {!editingBio && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBioDraft(bio);
+                        setEditingBio(true);
+                      }}
+                      aria-label="Sửa câu châm ngôn cá nhân"
+                      className="text-[11px] cursor-pointer hover:opacity-75 inline-flex items-center gap-1"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      <Pencil size={10} />
+                      {bio ? 'Sửa' : 'Thêm'}
+                    </button>
+                  )}
+                </div>
+                {editingBio ? (
+                  <div className="flex items-center gap-1.5 pt-0.5">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={bioDraft}
+                      onChange={(e) => setBioDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitBio();
+                        if (e.key === 'Escape') {
+                          setBioDraft(bio);
+                          setEditingBio(false);
+                        }
+                      }}
+                      placeholder="Viết câu bạn muốn nhớ..."
+                      className="flex-1 min-w-0 px-2.5 py-1.5 text-[12.5px] rounded-lg border outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-card)',
+                        borderColor: 'var(--accent)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={commitBio}
+                      aria-label="Lưu câu châm ngôn"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+                      style={{ backgroundColor: 'var(--accent)', color: '#FAF9F6' }}
+                    >
+                      <Check size={13} strokeWidth={2.5} />
+                    </button>
+                  </div>
+                ) : (
+                  <p
+                    className="font-serif-bible italic text-[13px] leading-relaxed"
+                    style={{ color: bio ? 'var(--text-primary)' : 'var(--text-subtle)' }}
+                  >
+                    {bio ? `“${bio}”` : 'Chưa thêm câu cá nhân.'}
+                  </p>
+                )}
+              </div>
+
               {rewindAnchor ? (
                 <div
                   className="rounded-2xl border-l-[3px] px-4 py-3 space-y-1.5"
@@ -287,10 +454,9 @@ export function ProfilePage() {
             </div>
           </section>
 
-          {/* RIGHT: Personal Info + Real 2027 Curriculum Heatmap */}
+          {/* RIGHT: Real 2027 Curriculum Heatmap + Account Actions */}
           <section className="md:col-span-7">
-            <form
-              onSubmit={handleSave}
+            <div
               className="rounded-3xl border p-6 sm:p-8 space-y-5"
               style={{
                 backgroundColor: 'var(--bg-card)',
@@ -303,23 +469,25 @@ export function ProfilePage() {
                   className="font-serif-bible text-2xl font-semibold"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Thông tin cá nhân
+                  Tiến độ &amp; Tài khoản
                 </h2>
                 <p className="text-[13px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                  Tùy chỉnh tên nhân vật và theo dõi lịch học 78 bài năm 2027
+                  Theo dõi lịch học 78 bài năm 2027 và thông tin cá nhân
                 </p>
               </header>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="block space-y-1.5">
+              {/* Personal info fields (collected on first sign-in /onboarding, editable here) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label className="block space-y-1">
                   <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Tên nhân vật
+                    Họ
                   </span>
                   <input
                     type="text"
-                    value={characterName}
-                    onChange={(e) => setCharacterName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border outline-none transition-colors"
+                    value={profile.lastName ?? ''}
+                    onChange={(e) => updateProfile({ lastName: e.target.value })}
+                    placeholder="Nguyễn"
+                    className="w-full px-3 py-2 text-sm rounded-xl border outline-none"
                     style={{
                       backgroundColor: 'var(--bg-panel)',
                       borderColor: 'var(--border-subtle)',
@@ -328,40 +496,66 @@ export function ProfilePage() {
                   />
                 </label>
 
-                <label className="block space-y-1.5">
+                <label className="block space-y-1">
                   <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Tên hiển thị
+                    Tên
                   </span>
                   <input
                     type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border outline-none transition-colors"
+                    value={profile.firstName ?? ''}
+                    onChange={(e) => updateProfile({ firstName: e.target.value })}
+                    placeholder="Khoa"
+                    className="w-full px-3 py-2 text-sm rounded-xl border outline-none"
                     style={{
                       backgroundColor: 'var(--bg-panel)',
                       borderColor: 'var(--border-subtle)',
                       color: 'var(--text-primary)',
                     }}
                   />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    Ngày sinh
+                  </span>
+                  <input
+                    type="date"
+                    value={profile.birthday ?? ''}
+                    onChange={(e) => updateProfile({ birthday: e.target.value })}
+                    className="w-full px-3 py-2 text-sm rounded-xl border outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    Nhóm
+                  </span>
+                  <select
+                    value={profile.youthGroup ?? ''}
+                    onChange={(e) =>
+                      updateProfile({ youthGroup: e.target.value as YouthGroupId })
+                    }
+                    className="w-full px-3 py-2 text-sm rounded-xl border outline-none cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <option value="">Chọn nhóm...</option>
+                    {(['A', 'B', 'C', 'D'] as const).map((g) => (
+                      <option key={g} value={g}>
+                        Nhóm {g}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
-
-              <label className="block space-y-1.5">
-                <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  Giới thiệu ngắn
-                </span>
-                <input
-                  type="text"
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border outline-none transition-colors"
-                  style={{
-                    backgroundColor: 'var(--bg-panel)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </label>
 
               {/* Real 2027 Curriculum Calendar Heatmap (78 unlock dates) */}
               <div className="pt-2 space-y-2">
@@ -462,38 +656,61 @@ export function ProfilePage() {
                 </div>
               </div>
 
-              <label className="block space-y-1.5">
-                <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  Email
-                </span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border outline-none transition-colors"
-                  style={{
-                    backgroundColor: 'var(--bg-panel)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </label>
+              {/* Read-only Google Account Card */}
+              <div
+                className="rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3"
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      Tài khoản Google
+                    </span>
+                    <span
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor:
+                          auth.role === 'admin' ? 'var(--accent-soft)' : 'var(--bg-card)',
+                        color: auth.role === 'admin' ? 'var(--accent)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {auth.role === 'admin'
+                        ? 'Admin'
+                        : auth.role === 'mod'
+                          ? 'Mod'
+                          : 'Học viên'}
+                    </span>
+                  </div>
+                  <p
+                    className="font-mono-ref text-[12.5px] truncate"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {auth.email || email || 'Chưa liên kết email'}
+                  </p>
+                </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                 <button
-                  type="submit"
-                  className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    auth.signOut();
+                    navigate('/');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-80"
+                  style={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-muted)',
+                  }}
                 >
-                  {saved ? (
-                    <>
-                      <Check size={15} strokeWidth={2.4} />
-                      Đã lưu
-                    </>
-                  ) : (
-                    'Lưu thay đổi'
-                  )}
+                  <LogOut size={12} />
+                  Đăng xuất
                 </button>
+              </div>
 
+              <div className="pt-1 flex justify-end">
                 <button
                   type="button"
                   onClick={() => navigate('/roadmap')}
@@ -504,7 +721,7 @@ export function ProfilePage() {
                   <ArrowRight size={14} strokeWidth={1.8} />
                 </button>
               </div>
-            </form>
+            </div>
           </section>
         </div>
       </main>

@@ -27,6 +27,7 @@ export interface LessonDraftOverride {
   book?: string;
   principleCode?: string;
   owner?: CurriculumOwner;
+  ownerEmail?: string | null;
   unlockDate?: string; // YYYY-MM-DD
   status?: LessonContentStatus;
   passageRef?: string | null;
@@ -43,6 +44,7 @@ export interface LessonDraftOverride {
 }
 
 export interface MergedAdminLesson extends LessonTemplate {
+  ownerEmail?: string | null;
   subtitleSource?: 'manual' | 'auto' | 'none';
   videoTitle?: string;
   videoDurationSec?: number;
@@ -98,16 +100,23 @@ export function buildDefaultQuestions(lesson: LessonTemplate): {
 export function mergeLessonWithOverride(
   lesson: LessonTemplate,
   override?: LessonDraftOverride,
+  ownerGroupEmails: Partial<Record<CurriculumOwner, string>> = {},
 ): MergedAdminLesson {
   const defaults = buildDefaultQuestions(lesson);
   const unlockDate = override?.unlockDate ?? lesson.unlockDate;
+  const effectiveOwner = override?.owner ?? lesson.owner;
+  const resolvedOwnerEmail =
+    override?.ownerEmail !== undefined
+      ? override.ownerEmail
+      : lesson.ownerEmail ?? ownerGroupEmails[effectiveOwner] ?? null;
 
   return {
     ...lesson,
     topic: override?.topic ?? lesson.topic,
     book: override?.book ?? lesson.book,
     principleCode: override?.principleCode ?? lesson.principleCode,
-    owner: override?.owner ?? lesson.owner,
+    owner: effectiveOwner,
+    ownerEmail: resolvedOwnerEmail,
     unlockDate,
     unlockDateDisplay: formatDmy(unlockDate),
     status: override?.status ?? lesson.status,
@@ -147,10 +156,13 @@ export interface RewindOverride {
 interface AdminState {
   overrides: Record<string, LessonDraftOverride>;
   rewindOverrides: Record<number, RewindOverride>;
+  ownerGroupEmails: Partial<Record<CurriculumOwner, string>>;
   customStages: CustomStageDraft[];
   customLessons: LessonTemplate[];
   updateLesson: (lessonId: string, patch: Partial<LessonDraftOverride>) => void;
   updateRewind: (stage: number, patch: Partial<RewindOverride>) => void;
+  setOwnerGroupEmail: (group: CurriculumOwner, email: string | null) => void;
+  replaceOwnerGroupEmails: (mapping: Partial<Record<CurriculumOwner, string>>) => void;
   addStage: () => CustomStageDraft;
   deleteCustomStage: (stage: number) => void;
   addLessonToStage: (stage: number) => LessonTemplate;
@@ -164,6 +176,7 @@ export const useAdminStore = create<AdminState>()(
     (set, get) => ({
       overrides: {},
       rewindOverrides: {},
+      ownerGroupEmails: {},
       customStages: [],
       customLessons: [],
       updateLesson: (lessonId, patch) =>
@@ -188,6 +201,18 @@ export const useAdminStore = create<AdminState>()(
             },
           },
         })),
+      setOwnerGroupEmail: (group, email) =>
+        set((state) => {
+          const next = { ...state.ownerGroupEmails };
+          if (email && email.trim()) {
+            next[group] = email.trim().toLowerCase();
+          } else {
+            delete next[group];
+          }
+          return { ownerGroupEmails: next };
+        }),
+      replaceOwnerGroupEmails: (mapping) =>
+        set({ ownerGroupEmails: { ...mapping } }),
       addStage: () => {
         const state = get();
         const existingMax = Math.max(
@@ -282,7 +307,13 @@ export const useAdminStore = create<AdminState>()(
           return { overrides: next };
         }),
       resetAll: () =>
-        set({ overrides: {}, rewindOverrides: {}, customStages: [], customLessons: [] }),
+        set({
+          overrides: {},
+          rewindOverrides: {},
+          ownerGroupEmails: {},
+          customStages: [],
+          customLessons: [],
+        }),
     }),
     { name: 'bible-study-admin-v1' },
   ),
@@ -291,8 +322,9 @@ export const useAdminStore = create<AdminState>()(
 export function getAllMergedLessons(
   overrides: Record<string, LessonDraftOverride>,
   customLessons: LessonTemplate[] = [],
+  ownerGroupEmails: Partial<Record<CurriculumOwner, string>> = {},
 ) {
   return [...CURRICULUM_LESSONS, ...customLessons].map((l) =>
-    mergeLessonWithOverride(l, overrides[l.id]),
+    mergeLessonWithOverride(l, overrides[l.id], ownerGroupEmails),
   );
 }

@@ -9,6 +9,92 @@ import type { BaseQuestion, RoadmapLesson, StudyAnswer } from '../types';
 /** Temporary preview switch — set back to false to re-enable strict sequential locking. */
 export const DEV_UNLOCK_ALL = false;
 
+const VI_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+
+function getMondayStartMs(d: Date): number {
+  const monOffset = (d.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - monOffset).getTime();
+}
+
+/**
+ * Ultra-minimal learner-facing unlock label (paired with a Lock icon in UI):
+ * - 0 days            -> "Hôm nay"
+ * - 1 day             -> "Ngày mai"
+ * - 2..6 days         -> "N ngày"
+ * - 7..13 days & next calendar week -> "T2 tuần sau" .. "CN tuần sau"
+ * - > 13 days (or beyond next week):
+ *     same year       -> "dd/mm"
+ *     different year  -> "dd/mm/yyyy"
+ */
+export function formatUnlockCountdown(
+  unlockDateIso: string,
+  unlockDateDisplay: string,
+  now: Date = new Date(),
+): string {
+  const match = unlockDateIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return unlockDateDisplay;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const target = new Date(year, month - 1, day);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.ceil((target.getTime() - today.getTime()) / 86_400_000);
+  const weekDiff = Math.round(
+    (getMondayStartMs(target) - getMondayStartMs(today)) / (7 * 86_400_000),
+  );
+
+  if (diffDays <= 0) return 'Hôm nay';
+  if (diffDays === 1) return 'Ngày mai';
+  if (diffDays <= 6) return `${diffDays} ngày`;
+  if (diffDays <= 13 && weekDiff === 1) return `${VI_WEEKDAYS[target.getDay()]} tuần sau`;
+
+  const dd = String(day).padStart(2, '0');
+  const mm = String(month).padStart(2, '0');
+  return year === today.getFullYear() ? `${dd}/${mm}` : `${dd}/${mm}/${year}`;
+}
+
+export interface LessonViewerContext {
+  role?: 'admin' | 'mod' | 'learner' | null;
+  name?: string | null;
+  email?: string | null;
+  ownerGroupEmails?: Partial<Record<string, string>>;
+}
+
+/**
+ * Returns true when `viewer` is a Mod assigned to author `lesson`
+ * (checks `ownerEmail` first when mapped, falling back to `owner` name).
+ */
+export function isAssignedModLesson(
+  lesson: { owner?: string; ownerEmail?: string | null } | undefined,
+  viewer?: LessonViewerContext,
+): boolean {
+  if (!lesson || viewer?.role !== 'mod') return false;
+  const mappedEmail =
+    lesson.ownerEmail ??
+    (lesson.owner ? viewer.ownerGroupEmails?.[lesson.owner] : undefined);
+  if (mappedEmail && viewer.email) {
+    return mappedEmail.trim().toLowerCase() === viewer.email.trim().toLowerCase();
+  }
+  if (lesson.owner && viewer.name) {
+    return lesson.owner.trim().toLowerCase() === viewer.name.trim().toLowerCase();
+  }
+  return false;
+}
+
+/**
+ * Staff preview bypass rules:
+ * - Admin: bypass all locks on every lesson (ready or draft, any date).
+ * - Mod & Learner: follow strict date, sequential, and draft locks on the learning path
+ *   (Mods access their own assigned lessons via explicit "Biên soạn" / "Xem thử" actions).
+ */
+export function canBypassLessonLock(
+  _lesson: { owner?: string; ownerEmail?: string | null } | undefined,
+  viewer?: LessonViewerContext,
+): boolean {
+  if (DEV_UNLOCK_ALL) return true;
+  return viewer?.role === 'admin';
+}
+
 export function isQuestionAnswered(
   q: BaseQuestion,
   ans: StudyAnswer | undefined,
@@ -40,8 +126,11 @@ export function getLessonProgress(
   lesson: RoadmapLesson,
   answers: Record<string, StudyAnswer>,
   completedVideoIds: string[],
+  viewer?: LessonViewerContext,
 ): LessonProgress {
   const lessonIdx = ROADMAP_LESSONS.findIndex((l) => l.id === lesson.id);
+  const curriculumEntry = CURRICULUM_LESSONS.find((c) => c.id === lesson.id);
+  const bypassLock = canBypassLessonLock(curriculumEntry, viewer);
 
   let unlocked = true;
   if (lessonIdx > 0) {
@@ -59,21 +148,20 @@ export function getLessonProgress(
   const studyDone = questions.filter((q) => isQuestionAnswered(q, answers[q.id])).length;
   const videoDone = completedVideoIds.includes(lesson.videoId);
 
-  const videoUnlocked = DEV_UNLOCK_ALL || (unlocked && studyTotal > 0 && studyDone === studyTotal);
+  const videoUnlocked = bypassLock || (unlocked && studyTotal > 0 && studyDone === studyTotal);
   const completed = studyTotal > 0 && studyDone === studyTotal && videoDone;
 
-  const curriculumEntry = CURRICULUM_LESSONS.find((c) => c.id === lesson.id);
   const dateUnlocked = curriculumEntry ? isLessonDateUnlocked(curriculumEntry.unlockDate) : true;
   if (!dateUnlocked) {
     unlocked = false;
   }
 
-  if (DEV_UNLOCK_ALL) {
+  if (bypassLock) {
     unlocked = true;
   }
 
-  const label = !dateUnlocked && !DEV_UNLOCK_ALL && curriculumEntry
-    ? `Mở khóa ngày ${curriculumEntry.unlockDateDisplay}`
+  const label = !dateUnlocked && !bypassLock && curriculumEntry
+    ? formatUnlockCountdown(curriculumEntry.unlockDate, curriculumEntry.unlockDateDisplay)
     : !unlocked
       ? `Hoàn thành Bài ${lesson.index - 1} để mở khóa`
       : completed
@@ -127,9 +215,11 @@ export function getCurriculumLessonProgress(
   answers: Record<string, StudyAnswer>,
   completedVideoIds: string[],
   now: Date = new Date(),
+  viewer?: LessonViewerContext,
 ): CurriculumLessonProgress {
   const dateUnlocked = isLessonDateUnlocked(lesson.unlockDate, now);
   const isDraft = lesson.status === 'draft';
+  const bypassLock = canBypassLessonLock(lesson, viewer);
 
   const questions = lesson.chapterId
     ? STUDY_QUESTIONS.filter((q) => q.chapterId === lesson.chapterId)
@@ -153,15 +243,15 @@ export function getCurriculumLessonProgress(
     }
   }
 
-  const unlocked = DEV_UNLOCK_ALL || (dateUnlocked && prevDone && !isDraft);
+  const unlocked = bypassLock || (dateUnlocked && prevDone && !isDraft);
 
   const label = completed
     ? 'Đã xong cả bài'
-    : !dateUnlocked && !DEV_UNLOCK_ALL
-      ? `Mở ngày ${lesson.unlockDateDisplay}`
+    : !dateUnlocked && !bypassLock
+      ? formatUnlockCountdown(lesson.unlockDate, lesson.unlockDateDisplay, now)
       : isDraft
         ? `Đang biên soạn · ${lesson.owner}`
-        : !prevDone && !DEV_UNLOCK_ALL
+        : !prevDone && !bypassLock
           ? `Hoàn thành Bài ${lesson.index - 1} trước`
           : `${studyDone}/${studyTotal} câu · ${videoDone ? 'Đã xem video' : 'Sẵn sàng học'}`;
 

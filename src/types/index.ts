@@ -103,9 +103,16 @@ export interface VideoLesson {
   cues: SubtitleCue[];
 }
 
+export type YouthGroupId = 'A' | 'B' | 'C' | 'D' | '';
+
 export interface UserProfile {
   characterName: string;
   displayName: string;
+  lastName?: string;
+  firstName?: string;
+  birthday?: string; // YYYY-MM-DD
+  youthGroup?: YouthGroupId;
+  onboardingCompleted?: boolean;
   bio: string;
   email: string;
   outfit: OutfitId;

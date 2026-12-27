@@ -6,8 +6,18 @@ Kiến trúc trong [`template.yaml`](file:///mnt/DATA/VSCode/BibleStudyWebsite/t
 ---
 
 ## Bước 1 — Cài SAM CLI (nếu chưa có)
+
+**Linux / Fedora (khuyên dùng bản zip chính thức, tránh xung đột Python 3.14):**
 ```bash
-# macOS / Linux (Homebrew) hoặc pipx
+curl -L https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-x86_64.zip -o /tmp/aws-sam-cli.zip
+unzip -q /tmp/aws-sam-cli.zip -d /tmp/sam-installation
+sudo /tmp/sam-installation/install
+sam --version
+```
+
+**Hoặc dùng `pipx` (macOS / Linux):**
+```bash
+# Trên Fedora nếu chưa có pipx: sudo dnf install pipx -y && pipx ensurepath
 pipx install aws-sam-cli
 sam --version
 ```

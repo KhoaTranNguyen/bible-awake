@@ -1,5 +1,6 @@
 const TOKEN_STORAGE_KEY = 'lhs-cognito-session-v1';
 const PKCE_VERIFIER_KEY = 'lhs-cognito-pkce-verifier';
+const PKCE_REDIRECT_KEY = 'lhs-cognito-pkce-redirect';
 
 const region = import.meta.env.VITE_AWS_REGION as string | undefined;
 const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID as string | undefined;
@@ -66,7 +67,12 @@ export async function signInWithCognitoGoogle(redirectUri?: string): Promise<voi
   const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const challenge = base64UrlEncode(new Uint8Array(hashBuffer));
 
-  const targetRedirect = redirectUri ?? `${window.location.origin}${window.location.pathname}`;
+  const targetRedirect =
+    redirectUri ??
+    (window.location.pathname.startsWith('/admin')
+      ? `${window.location.origin}/admin`
+      : `${window.location.origin}/`);
+  sessionStorage.setItem(PKCE_REDIRECT_KEY, targetRedirect);
   const params = new URLSearchParams({
     client_id: clientId!,
     response_type: 'code',
@@ -80,53 +86,68 @@ export async function signInWithCognitoGoogle(redirectUri?: string): Promise<voi
   window.location.assign(`${domain}/oauth2/authorize?${params.toString()}`);
 }
 
+let inflightCallback: Promise<CognitoSession | null> | null = null;
+
 /**
  * Exchange authorization `?code=...` returned by Cognito Hosted UI for tokens.
+ * Deduplicates concurrent calls from App, GoogleAuthButton, and AdminPage.
  */
 export async function handleCognitoCallback(): Promise<CognitoSession | null> {
   if (!isAwsConfigured) return getSavedCognitoSession();
-  const url = new URL(window.location.href);
-  const code = url.searchParams.get('code');
-  if (!code) return getSavedCognitoSession();
+  if (inflightCallback) return inflightCallback;
 
-  const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
-  sessionStorage.removeItem(PKCE_VERIFIER_KEY);
-  if (!verifier) return null;
+  inflightCallback = (async () => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('code');
+    if (!code) return getSavedCognitoSession();
 
-  const redirectUri = `${window.location.origin}${window.location.pathname}`;
-  const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    client_id: clientId!,
-    code,
-    redirect_uri: redirectUri,
-    code_verifier: verifier,
-  });
+    const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
+    const savedRedirect = sessionStorage.getItem(PKCE_REDIRECT_KEY);
+    sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+    sessionStorage.removeItem(PKCE_REDIRECT_KEY);
+    if (!verifier) return getSavedCognitoSession();
 
-  const res = await fetch(`${domain}/oauth2/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
-  if (!res.ok) return null;
+    const redirectUri = savedRedirect || `${window.location.origin}${window.location.pathname}`;
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: clientId!,
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+    });
 
-  const tokens = (await res.json()) as {
-    id_token: string;
-    access_token: string;
-    expires_in: number;
-  };
-  const payload = decodeJwtPayload(tokens.id_token);
-  const session: CognitoSession = {
-    idToken: tokens.id_token,
-    accessToken: tokens.access_token,
-    email: String(payload.email ?? '').toLowerCase(),
-    expiresAt: Date.now() + Math.max(60, tokens.expires_in - 60) * 1000,
-  };
-  localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(session));
+    const res = await fetch(`${domain}/oauth2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    if (!res.ok) return null;
 
-  url.searchParams.delete('code');
-  url.searchParams.delete('state');
-  window.history.replaceState({}, '', url.toString());
-  return session;
+    const tokens = (await res.json()) as {
+      id_token: string;
+      access_token: string;
+      expires_in: number;
+    };
+    const payload = decodeJwtPayload(tokens.id_token);
+    const session: CognitoSession = {
+      idToken: tokens.id_token,
+      accessToken: tokens.access_token,
+      email: String(payload.email ?? '').toLowerCase(),
+      expiresAt: Date.now() + Math.max(60, tokens.expires_in - 60) * 1000,
+    };
+    localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(session));
+
+    url.searchParams.delete('code');
+    url.searchParams.delete('state');
+    window.history.replaceState({}, '', url.toString());
+    return session;
+  })();
+
+  try {
+    return await inflightCallback;
+  } finally {
+    inflightCallback = null;
+  }
 }
 
 export function signOutCognito(): void {

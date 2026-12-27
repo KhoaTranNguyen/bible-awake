@@ -8,6 +8,7 @@ import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
 import { StudyResultsView } from '../components/StudyResultsView';
 import { ROADMAP_LESSONS, STUDY_QUESTIONS, VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
+import { useAuth } from '../context/AuthContext';
 import { getLessonProgress, getUnlockedVideos, isQuestionAnswered } from '../lib/progress';
 import {
   extractYouTubeId,
@@ -85,8 +86,13 @@ export function VideoPage() {
   const video = allVideos.find((v) => v.id === activeVideoId) ?? allVideos[0];
   const isVideoReadOnly = submittedVideoIds.includes(video.id);
   const isCustomVideo = video.id.startsWith('custom-');
+  const auth = useAuth();
+  const viewer = {
+    role: auth.role === 'admin' && auth.adminPreviewAsLearner ? ('learner' as const) : auth.role,
+    name: auth.name,
+  };
   const linkedLesson = ROADMAP_LESSONS.find((l) => l.videoId === video.id) ?? ROADMAP_LESSONS[0];
-  const linkedProgress = getLessonProgress(linkedLesson, answers, completedVideoIds);
+  const linkedProgress = getLessonProgress(linkedLesson, answers, completedVideoIds, viewer);
   const isCurrentVideoLocked = !isCustomVideo && !linkedProgress.videoUnlocked;
   const unlockedVideos = getUnlockedVideos(answers, completedVideoIds);
 
@@ -164,11 +170,14 @@ export function VideoPage() {
   const ccContainerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const userScrolledAtRef = useRef(0);
+  const isAutoScrollingRef = useRef(false);
+  const autoScrollTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playerReady, setPlayerReady] = useState(false);
   const [hoveringCC, setHoveringCC] = useState(false);
   const [showResumePill, setShowResumePill] = useState(false);
   const [savedState, setSavedState] = useState<'saved' | 'saving'>('saved');
@@ -195,6 +204,7 @@ export function VideoPage() {
   useEffect(() => {
     if (isCurrentVideoLocked) return;
     let mounted = true;
+    setPlayerReady(false);
 
     const createPlayer = () => {
       if (!mounted || !playerHostRef.current || !window.YT?.Player) return;
@@ -220,6 +230,9 @@ export function VideoPage() {
           rel: 0,
         },
         events: {
+          onReady: () => {
+            if (mounted) setPlayerReady(true);
+          },
           onStateChange: (e) => {
             setIsPlaying(e.data === window.YT?.PlayerState.PLAYING);
             if (e.data === 0) {
@@ -258,7 +271,7 @@ export function VideoPage() {
         playerRef.current = null;
       }
     };
-  }, [video.youtubeId, video.id, isDesktop, mobileTab, isCurrentVideoLocked, markVideoCompleted]);
+  }, [video.youtubeId, video.id, isCurrentVideoLocked, markVideoCompleted]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -303,7 +316,12 @@ export function VideoPage() {
     if (Date.now() - userScrolledAtRef.current < 5000) return;
 
     const targetTop = lineEl.offsetTop - container.clientHeight * 0.34;
+    isAutoScrollingRef.current = true;
+    if (autoScrollTimerRef.current) window.clearTimeout(autoScrollTimerRef.current);
     container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    autoScrollTimerRef.current = window.setTimeout(() => {
+      isAutoScrollingRef.current = false;
+    }, 700);
   }, [activeCueIdx, enrichedCues]);
 
   const handleSeek = (cue: SubtitleCue) => {
@@ -314,6 +332,13 @@ export function VideoPage() {
   };
 
   const handleUserScroll = () => {
+    if (isAutoScrollingRef.current) return;
+    userScrolledAtRef.current = Date.now();
+    setShowResumePill(true);
+  };
+
+  const markManualScrollIntent = () => {
+    isAutoScrollingRef.current = false;
     userScrolledAtRef.current = Date.now();
     setShowResumePill(true);
   };
@@ -384,10 +409,10 @@ export function VideoPage() {
   // RIGHT PANE: Tactile Stacked Flashcard Deck (matching /study)
   const flashcardPane = (
     <div
-      className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-8 sm:py-10 flex flex-col justify-center"
+      className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-8 sm:py-10 flex flex-col"
       style={{ backgroundColor: 'var(--bg-panel)' }}
     >
-      <div className="w-full max-w-[460px] mx-auto space-y-5">
+      <div className="w-full max-w-[460px] mx-auto my-auto space-y-5">
         {/* Progress Header */}
         <div className="flex items-center justify-between gap-3">
           <span
@@ -585,6 +610,11 @@ export function VideoPage() {
           className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
+          {!playerReady && (
+            <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none bg-black/80 text-white/70 text-[12px]">
+              Đang tải video...
+            </div>
+          )}
           <div ref={playerHostRef} className="yt-player-host absolute inset-0 w-full h-full" />
         </div>
 
@@ -637,6 +667,9 @@ export function VideoPage() {
         <div
           ref={ccContainerRef}
           onScroll={handleUserScroll}
+          onWheel={markManualScrollIntent}
+          onTouchMove={markManualScrollIntent}
+          onPointerDown={markManualScrollIntent}
           onMouseEnter={() => setHoveringCC(true)}
           onMouseLeave={() => setHoveringCC(false)}
           className="cc-edge-mask h-[240px] md:h-[260px] overflow-y-auto px-1 sm:px-3 py-10 space-y-5 scroll-smooth"
@@ -859,7 +892,7 @@ export function VideoPage() {
                 const targetLesson = linkedProgress.unlocked
                   ? linkedLesson
                   : ROADMAP_LESSONS.find((l) => l.index === linkedLesson.index - 1) ?? ROADMAP_LESSONS[0];
-                const targetProgress = getLessonProgress(targetLesson, answers, completedVideoIds);
+                const targetProgress = getLessonProgress(targetLesson, answers, completedVideoIds, viewer);
                 setActiveChapterId(targetLesson.chapterId);
                 if (targetProgress.firstUnansweredQuestionId) {
                   setActiveQuestionId(targetProgress.firstUnansweredQuestionId);
@@ -960,7 +993,14 @@ export function VideoPage() {
               </button>
             </div>
           </div>
-          <div className="flex-1 min-h-0">{mobileTab === 'video' ? videoPane : rightPane}</div>
+          <div className="flex-1 min-h-0 relative">
+            <div className={mobileTab === 'video' ? 'h-full block' : 'hidden'}>
+              {videoPane}
+            </div>
+            <div className={mobileTab === 'cards' ? 'h-full block' : 'hidden'}>
+              {rightPane}
+            </div>
+          </div>
         </div>
       )}
 

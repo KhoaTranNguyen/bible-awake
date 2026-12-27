@@ -8,11 +8,13 @@ import {
 } from '../lib/awsAuth';
 import { awsApi, isAwsApiConfigured } from '../lib/apiClient';
 import { useTeamStore } from '../store/useTeamStore';
+import { useAdminStore } from '../store/useAdminStore';
 import { useAppStore } from '../store/useAppStore';
 
 export type AppUserRole = 'admin' | 'mod' | 'learner';
 
 const LOCAL_AUTH_KEY = 'bible-awake-local-session';
+const PREVIEW_AS_LEARNER_KEY = 'bible-awake-admin-preview-learner';
 
 interface AuthContextValue {
   loading: boolean;
@@ -21,6 +23,8 @@ interface AuthContextValue {
   name: string | null;
   role: AppUserRole | null;
   isStaff: boolean;
+  adminPreviewAsLearner: boolean;
+  toggleAdminPreviewAsLearner: () => void;
   signInGoogle: () => Promise<void>;
   signInLocal: (memberId: string | 'learner') => void;
   signOut: () => void;
@@ -33,7 +37,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [email, setEmail] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [role, setRole] = useState<AppUserRole | null>(null);
+  const [adminPreviewAsLearner, setAdminPreviewAsLearner] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(PREVIEW_AS_LEARNER_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const { members, signInAs } = useTeamStore();
+
+  const toggleAdminPreviewAsLearner = () => {
+    setAdminPreviewAsLearner((prev) => {
+      const next = !prev;
+      try {
+        sessionStorage.setItem(PREVIEW_AS_LEARNER_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -56,6 +79,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   displayName: me.name ?? session.email.split('@')[0],
                   email: session.email,
                 });
+                // Hydrate shared ownerGroupEmails mapping (stage === 0 config record)
+                awsApi
+                  .listStages()
+                  .then((stageRes) => {
+                    const cfg = ((stageRes.stages ?? []) as Record<string, unknown>[]).find(
+                      (s) => Number(s.stage) === 0 && s.type === 'owner_groups',
+                    );
+                    if (cfg?.mapping && typeof cfg.mapping === 'object') {
+                      useAdminStore
+                        .getState()
+                        .replaceOwnerGroupEmails(cfg.mapping as Record<string, string>);
+                    }
+                  })
+                  .catch(() => {});
               } catch {
                 // Default safely to least-privilege learner if /api/me fails
                 if (!active) return;
@@ -159,6 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         name,
         role,
         isStaff,
+        adminPreviewAsLearner,
+        toggleAdminPreviewAsLearner,
         signInGoogle,
         signInLocal,
         signOut,

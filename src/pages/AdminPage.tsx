@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -104,6 +104,7 @@ export function AdminPage() {
   const {
     overrides,
     rewindOverrides,
+    ownerGroupEmails,
     customStages,
     customLessons,
     updateLesson,
@@ -186,17 +187,61 @@ export function AdminPage() {
       ? remoteMe.permissions
       : getEffectivePermissions(currentUser);
 
+  const [teamOptions, setTeamOptions] = useState<{ email: string; name: string; role: 'admin' | 'mod' }[]>([]);
+  useEffect(() => {
+    if (isAwsConfigured && isAwsApiConfigured) {
+      if (!isAdmin) return;
+      awsApi
+        .listTeam()
+        .then((res) => {
+          const list = ((res.members ?? []) as Record<string, unknown>[]).map((raw) => {
+            const email = String(raw.email ?? '').toLowerCase();
+            const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : email.split('@')[0];
+            return {
+              email,
+              name,
+              role: (raw.role === 'admin' ? 'admin' : 'mod') as 'admin' | 'mod',
+            };
+          });
+          setTeamOptions(list);
+        })
+        .catch(() => {});
+      return;
+    }
+    setTeamOptions(
+      members.map((m) => ({
+        email: m.email.toLowerCase(),
+        name: m.name,
+        role: m.role,
+      })),
+    );
+  }, [isAdmin, members]);
+
+  const resolveOwnerLabel = (lesson: MergedAdminLesson): string => {
+    if (lesson.ownerEmail) {
+      const hit = teamOptions.find((m) => m.email === lesson.ownerEmail?.toLowerCase());
+      return hit ? hit.name : lesson.ownerEmail.split('@')[0];
+    }
+    return 'Chưa gán';
+  };
+
   const allMergedLessons = useMemo(
-    () => getAllMergedLessons(overrides, customLessons),
-    [overrides, customLessons],
+    () => getAllMergedLessons(overrides, customLessons, ownerGroupEmails),
+    [overrides, customLessons, ownerGroupEmails],
   );
-  // Mods strictly see only their own assigned lessons
+  // Mods strictly see only their own assigned lessons (matching ownerEmail first, then name)
+  const effectiveViewerEmail = (isAwsConfigured && remoteMe?.email ? remoteMe.email : currentUser.email).toLowerCase();
+  const effectiveViewerName = isAwsConfigured && remoteMe?.name ? remoteMe.name : currentUser.name;
   const lessons = useMemo(
     () =>
       isAdmin
         ? allMergedLessons
-        : allMergedLessons.filter((l) => l.owner === currentUser.name),
-    [allMergedLessons, isAdmin, currentUser.name],
+        : allMergedLessons.filter((l) =>
+            l.ownerEmail
+              ? l.ownerEmail.toLowerCase() === effectiveViewerEmail
+              : l.owner === effectiveViewerName,
+          ),
+    [allMergedLessons, isAdmin, effectiveViewerEmail, effectiveViewerName],
   );
   const allCheckpoints = useMemo(
     () => [
@@ -229,6 +274,8 @@ export function AdminPage() {
   const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true });
   const [selectedId, setSelectedId] = useState<string>(initialLessonId);
   const [tab, setTab] = useState<EditorTab>(initialTab);
+  const leftListRef = useRef<HTMLElement | null>(null);
+  const lessonRowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -281,6 +328,12 @@ export function AdminPage() {
   const handleSavePending = () => {
     if (!isDirty) return;
     updateLesson(selectedLesson.id, pendingPatch);
+    if (isAwsConfigured && isAwsApiConfigured && authState === 'authorized') {
+      const mergedPayload = { ...selectedLesson, ...pendingPatch };
+      awsApi
+        .saveLesson(selectedLesson.id, mergedPayload as unknown as Record<string, unknown>)
+        .catch(() => {});
+    }
     setPendingPatch({});
     setSavedFlash(true);
     window.setTimeout(() => setSavedFlash(false), 1800);
@@ -357,6 +410,32 @@ export function AdminPage() {
     setResolveMsg(null);
     if (switchToEditor) setViewMode('editor');
   };
+
+  // Auto-scroll left lesson list in 2-column editor to keep the active lesson centered without jerking the page window
+  useEffect(() => {
+    if (viewMode !== 'editor' || !selectedLesson?.id) return;
+    const raf = requestAnimationFrame(() => {
+      const container = leftListRef.current;
+      const el = lessonRowRefs.current[selectedLesson.id];
+      if (!container || !el) return;
+      const isScrollable = container.scrollHeight > container.clientHeight + 4;
+      if (!isScrollable) return;
+      const cRect = container.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      const stickyOffset = 34;
+      const visibleTop = cRect.top + stickyOffset;
+      const visibleHeight = cRect.height - stickyOffset;
+      const alreadyVisible =
+        eRect.top >= visibleTop + 8 && eRect.bottom <= cRect.bottom - 8;
+      if (alreadyVisible) return;
+      const targetTop =
+        container.scrollTop +
+        (eRect.top - visibleTop) -
+        Math.max(0, (visibleHeight - eRect.height) / 2);
+      container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [viewMode, selectedLesson.id]);
 
   useEffect(() => {
     setVideoUrlDraft(selectedLesson.youtubeUrl ?? '');
@@ -450,7 +529,7 @@ export function AdminPage() {
   if (isAwsConfigured && authState !== 'authorized') {
     return (
       <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
-        <TopNav rightSlot={<GoogleAuthButton />} />
+        <TopNav />
         <main className="flex-1 flex items-center justify-center px-4 py-12">
           <div
             className="w-full max-w-md rounded-2xl border p-6 sm:p-8 text-center space-y-4"
@@ -521,7 +600,7 @@ export function AdminPage() {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
-      <TopNav rightSlot={<GoogleAuthButton />} />
+      <TopNav />
 
       <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-6 pb-20">
         {/* Generalized Evergreen Header */}
@@ -643,7 +722,7 @@ export function AdminPage() {
                       color: 'var(--text-muted)',
                     }}
                   >
-                    Bài được giao cho {currentUser.name} ({stats.total})
+                    Bài được giao cho {effectiveViewerName} ({stats.total})
                   </span>
                 )}
               </div>
@@ -824,7 +903,7 @@ export function AdminPage() {
                                     style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
                                   >
                                     <User size={10} />
-                                    {lesson.owner}
+                                    {resolveOwnerLabel(lesson)}
                                   </span>
                                 </div>
                                 <span
@@ -991,6 +1070,7 @@ export function AdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT: Scrollable Stage & Lesson Selector */}
           <aside
+            ref={leftListRef}
             className="lg:col-span-5 rounded-2xl border overflow-hidden lg:max-h-[calc(100vh-230px)] lg:overflow-y-auto"
             style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
           >
@@ -1031,10 +1111,15 @@ export function AdminPage() {
                       return (
                         <button
                           key={lesson.id}
+                          ref={(el) => {
+                            lessonRowRefs.current[lesson.id] = el;
+                          }}
                           type="button"
                           onClick={() => handleSelectLesson(lesson)}
                           className="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
                           style={{
+                            scrollMarginTop: '42px',
+                            scrollMarginBottom: '16px',
                             backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                             borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
                           }}
@@ -1081,7 +1166,7 @@ export function AdminPage() {
                               }}
                             >
                               <User size={9} />
-                              {lesson.owner}
+                              {resolveOwnerLabel(lesson)}
                             </span>
                             <span
                               className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full"
@@ -1461,21 +1546,37 @@ export function AdminPage() {
                   </label>
                 </fieldset>
 
-                {/* Assign Owner (Admin only) */}
+                {/* Assign Owner (Admin only — loads live members from DynamoDB TeamMembersTable) */}
                 <div className="space-y-1.5">
                   <span className="text-[11.5px] font-semibold block" style={{ color: 'var(--text-muted)' }}>
                     Phân công người soạn
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    {OWNERS.map((owner) => {
-                      const active = displayLesson.owner === owner;
+                    <button
+                      type="button"
+                      disabled={!isAdmin}
+                      onClick={() => stagePatch({ ownerEmail: null })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12.5px] font-medium cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                      style={{
+                        backgroundColor: !displayLesson.ownerEmail ? 'var(--bg-card)' : 'var(--bg-panel)',
+                        borderColor: !displayLesson.ownerEmail ? 'var(--border-strong, var(--accent))' : 'var(--border-subtle)',
+                        color: !displayLesson.ownerEmail ? 'var(--text-primary)' : 'var(--text-muted)',
+                      }}
+                    >
+                      Chưa phân công
+                    </button>
+                    {teamOptions.map((member) => {
+                      const active =
+                        Boolean(displayLesson.ownerEmail) &&
+                        displayLesson.ownerEmail?.toLowerCase() === member.email;
                       return (
                         <button
-                          key={owner}
+                          key={member.email}
                           type="button"
                           disabled={!isAdmin}
-                          onClick={() => stagePatch({ owner })}
-                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                          onClick={() => stagePatch({ ownerEmail: member.email })}
+                          title={member.email}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                           style={{
                             backgroundColor: active ? 'var(--accent)' : 'var(--bg-panel)',
                             borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
@@ -1483,11 +1584,19 @@ export function AdminPage() {
                           }}
                         >
                           <User size={12} />
-                          {owner}
+                          {member.name}
+                          <span className="font-mono-ref text-[10px] opacity-75">
+                            ({member.role === 'admin' ? 'Admin' : 'Mod'})
+                          </span>
                         </button>
                       );
                     })}
                   </div>
+                  {displayLesson.ownerEmail && (
+                    <p className="font-mono-ref text-[11px]" style={{ color: 'var(--text-subtle)' }}>
+                      Đã gán cho: {displayLesson.ownerEmail}
+                    </p>
+                  )}
                 </div>
 
                 {/* Auto-derived Status (no manual toggle needed) */}
@@ -1600,12 +1709,12 @@ export function AdminPage() {
                   </div>
                 )}
 
-                {selectedLesson.youtubeId && (
+                {displayLesson.youtubeId && (
                   <div className="space-y-3">
                     <div className="aspect-video w-full rounded-xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
                       <iframe
-                        src={`https://www.youtube.com/embed/${selectedLesson.youtubeId}`}
-                        title={selectedLesson.topic}
+                        src={`https://www.youtube.com/embed/${displayLesson.youtubeId}`}
+                        title={displayLesson.topic}
                         className="w-full h-full border-0"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
@@ -1618,19 +1727,19 @@ export function AdminPage() {
                       <div className="px-3 py-2 rounded-lg border" style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}>
                         <div className="text-[10px]" style={{ color: 'var(--text-subtle)' }}>YouTube ID</div>
                         <div className="font-mono-ref font-medium" style={{ color: 'var(--text-primary)' }}>
-                          {selectedLesson.youtubeId}
+                          {displayLesson.youtubeId}
                         </div>
                       </div>
                       <div className="px-3 py-2 rounded-lg border" style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}>
                         <div className="text-[10px]" style={{ color: 'var(--text-subtle)' }}>Thời lượng</div>
                         <div className="font-mono-ref font-medium" style={{ color: 'var(--text-primary)' }}>
-                          {formatDuration(selectedLesson.videoDurationSec)}
+                          {formatDuration(displayLesson.videoDurationSec)}
                         </div>
                       </div>
                       <div className="px-3 py-2 rounded-lg border col-span-2 sm:col-span-1" style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}>
                         <div className="text-[10px]" style={{ color: 'var(--text-subtle)' }}>File phụ đề</div>
                         <div className="font-mono-ref truncate" style={{ color: 'var(--text-primary)' }}>
-                          {selectedLesson.vttPath ?? '—'}
+                          {displayLesson.vttPath ?? '—'}
                         </div>
                       </div>
                     </div>

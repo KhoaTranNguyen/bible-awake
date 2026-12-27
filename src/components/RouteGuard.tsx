@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useAppStore } from '../store/useAppStore';
 
 function LoadingScreen() {
   return (
@@ -15,8 +16,13 @@ function LoadingScreen() {
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { loading, isAuthenticated } = useAuth();
+  const onboardingCompleted = useAppStore((s) => s.profile.onboardingCompleted);
+  const location = useLocation();
   if (loading) return <LoadingScreen />;
   if (!isAuthenticated) return <Navigate to="/" replace />;
+  if (!onboardingCompleted && location.pathname !== '/onboarding') {
+    return <Navigate to="/onboarding" replace />;
+  }
   return <>{children}</>;
 }
 

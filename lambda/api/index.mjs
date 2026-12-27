@@ -56,7 +56,13 @@ function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
-async function getMember(email) {
+function getNameClaim(event, email) {
+  const claim = event?.requestContext?.authorizer?.jwt?.claims?.name;
+  if (typeof claim === 'string' && claim.trim()) return claim.trim();
+  return email ? email.split('@')[0] : 'Admin';
+}
+
+async function getMember(email, defaultName) {
   if (!email) return null;
   const res = await ddb.send(new GetCommand({ TableName: TEAM_TABLE, Key: { email } }));
   if (res.Item) return res.Item;
@@ -65,7 +71,7 @@ async function getMember(email) {
   if (INITIAL_ADMIN_EMAIL && email === INITIAL_ADMIN_EMAIL) {
     const admin = {
       email,
-      name: 'Thảo',
+      name: defaultName || email.split('@')[0] || 'Admin',
       role: 'admin',
       outfit: 'bronze',
       permissions: ADMIN_PERMS,
@@ -81,19 +87,50 @@ export async function handler(event) {
   const method = event?.requestContext?.http?.method || 'GET';
   const routeKey = `${method} ${event?.routeKey?.split(' ')[1] || event?.rawPath || '/'}`;
   const email = getEmail(event);
+  const nameClaim = getNameClaim(event, email);
 
   try {
     // GET /api/me
     if (routeKey === 'GET /api/me') {
       if (!email) return json(401, { error: 'Unauthorized' });
-      const member = await getMember(email);
+      const member = await getMember(email, nameClaim);
       if (!member) {
         return json(200, { email, role: 'learner', permissions: null });
+      }
+      // Auto-activate pending Mod invite on first Google sign-in using real Profile/Google name
+      if (member.status === 'pending' || !member.name) {
+        const activated = {
+          ...member,
+          name: member.name || nameClaim,
+          status: 'active',
+          activatedAt: member.activatedAt || Date.now(),
+        };
+        await ddb.send(new PutCommand({ TableName: TEAM_TABLE, Item: activated }));
+        return json(200, {
+          ...activated,
+          permissions: activated.role === 'admin' ? ADMIN_PERMS : activated.permissions,
+        });
       }
       return json(200, {
         ...member,
         permissions: member.role === 'admin' ? ADMIN_PERMS : member.permissions,
       });
+    }
+
+    // PATCH /api/me (sync display name / outfit from Profile -> TeamMembersTable)
+    if (routeKey === 'PATCH /api/me') {
+      if (!email) return json(401, { error: 'Unauthorized' });
+      const body = parseBody(event);
+      if (!body) return json(400, { error: 'Invalid JSON' });
+      const member = await getMember(email, nameClaim);
+      if (!member) return json(200, { email, role: 'learner', updated: false });
+      const nextName =
+        typeof body.name === 'string' && body.name.trim() ? body.name.trim() : member.name;
+      const nextOutfit =
+        typeof body.outfit === 'string' && body.outfit.trim() ? body.outfit.trim() : member.outfit;
+      const updated = { ...member, name: nextName, outfit: nextOutfit, status: 'active' };
+      await ddb.send(new PutCommand({ TableName: TEAM_TABLE, Item: updated }));
+      return json(200, updated);
     }
 
     // Team Management (Admin only)
@@ -110,13 +147,14 @@ export async function handler(event) {
         const body = parseBody(event);
         if (!body) return json(400, { error: 'Invalid JSON' });
         const targetEmail = String(body.email || '').trim().toLowerCase();
-        const name = String(body.name || '').trim();
-        if (!name || !/^[^\s@]+@gmail\.com$/i.test(targetEmail)) {
-          return json(400, { error: 'Name and valid @gmail.com email required' });
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        if (!/^[^\s@]+@gmail\.com$/i.test(targetEmail)) {
+          return json(400, { error: 'Valid @gmail.com email required' });
         }
         const item = {
           email: targetEmail,
           name,
+          status: name ? 'active' : 'pending',
           role: 'mod',
           outfit: body.outfit || 'sage',
           permissions: { ...DEFAULT_MOD_PERMS },
@@ -152,8 +190,11 @@ export async function handler(event) {
         }
 
         const nextRole = body.role === 'admin' ? 'admin' : existing.role;
+        const nextName =
+          typeof body.name === 'string' && body.name.trim() ? body.name.trim() : existing.name;
         const updated = {
           ...existing,
+          name: nextName,
           role: nextRole,
           permissions:
             nextRole === 'admin'
@@ -182,7 +223,7 @@ export async function handler(event) {
       const me = await getMember(email);
       if (!me || me.role !== 'admin') return json(403, { error: 'Admin role required' });
       const stageNum = Number(event?.pathParameters?.stage);
-      if (!Number.isInteger(stageNum) || stageNum < 1) return json(400, { error: 'Invalid stage' });
+      if (!Number.isInteger(stageNum) || stageNum < 0) return json(400, { error: 'Invalid stage' });
       const body = parseBody(event);
       if (!body) return json(400, { error: 'Invalid JSON' });
       const item = { ...body, stage: stageNum, updatedAt: new Date().toISOString() };

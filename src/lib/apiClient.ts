@@ -24,6 +24,8 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const awsApi = {
   getMe: () => apiRequest<{ email: string; role: 'admin' | 'mod' | 'learner'; name?: string; permissions: Record<string, boolean> | null }>('/api/me'),
+  updateMe: (payload: { name?: string; outfit?: string }) =>
+    apiRequest('/api/me', { method: 'PATCH', body: JSON.stringify(payload) }),
   listTeam: () => apiRequest<{ members: unknown[] }>('/api/team'),
   addMod: (payload: { name: string; email: string; outfit?: string }) =>
     apiRequest('/api/team', { method: 'POST', body: JSON.stringify(payload) }),

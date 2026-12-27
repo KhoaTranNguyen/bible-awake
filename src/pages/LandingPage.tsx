@@ -13,7 +13,24 @@ export function LandingPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  if (!loading && isAuthenticated) {
+  if (loading) {
+    return (
+      <div
+        className="min-h-screen flex flex-col items-center justify-center gap-3"
+        style={{ backgroundColor: 'var(--bg-canvas)' }}
+      >
+        <div
+          className="w-7 h-7 rounded-full border-2 animate-spin"
+          style={{ borderColor: 'var(--border-subtle)', borderTopColor: 'var(--accent)' }}
+        />
+        <p className="text-[13px]" style={{ color: 'var(--text-subtle)' }}>
+          Đang kiểm tra đăng nhập...
+        </p>
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
     return <Navigate to="/roadmap" replace />;
   }
 

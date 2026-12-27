@@ -252,6 +252,20 @@
   0% { opacity: 0.6; transform: scale(0.55); }
   100% { opacity: 0; transform: scale(1.9) translateY(-8px); }
 }
+@keyframes teleportPuff {
+  0% { opacity: 0.92; transform: translate(0, 0) scale(0.35); }
+  45% { opacity: 0.78; transform: translate(var(--dx, 0px), var(--dy, -10px)) scale(1.35); }
+  100% { opacity: 0; transform: translate(calc(var(--dx, 0px) * 1.6), calc(var(--dy, -18px) * 1.6)) scale(2.15); }
+}
+@keyframes pilgrimPoofOut {
+  0% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
+  100% { opacity: 0; transform: scale(0.25) rotate(-14deg); filter: blur(2px); }
+}
+@keyframes pilgrimPoofIn {
+  0% { opacity: 0; transform: scale(0.35) translateY(10px) rotate(8deg); filter: blur(2px); }
+  65% { opacity: 1; transform: scale(1.1, 0.94) translateY(-8px) rotate(-3deg); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); filter: blur(0); }
+}
 
 .pilgrim-body {
   transform-origin: 50px 88px;
@@ -290,6 +304,33 @@
 .dust-puff {
   animation: dustPuff 0.62s ease-out forwards;
 }
+.teleport-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: teleportPuff 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pilgrim-poof-out {
+  transform-origin: center;
+  animation: pilgrimPoofOut 160ms ease-in forwards;
+}
+.pilgrim-poof-in {
+  transform-origin: center;
+  animation: pilgrimPoofIn 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes bobStart {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -6px); }
+}
+@keyframes popoverIn {
+  0% { opacity: 0; transform: translateY(-6px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bob-start {
+  animation: bobStart 1.8s ease-in-out infinite;
+}
+.roadmap-popover-in {
+  animation: popoverIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .pilgrim-body,
@@ -297,7 +338,12 @@
   .pilgrim-eyes,
   .pilgrim-glow,
   .halo-ring,
-  .dust-puff {
+  .dust-puff,
+  .teleport-puff,
+  .pilgrim-poof-out,
+  .pilgrim-poof-in,
+  .bob-start,
+  .roadmap-popover-in {
     animation: none !important;
   }
   .cc-blur-line {

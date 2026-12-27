@@ -38,6 +38,9 @@ export function StudyPage() {
   const [savedState, setSavedState] = useState<'saved' | 'saving'>('saved');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [focusedVerse, setFocusedVerse] = useState<number | null>(null);
+  const [citeToast, setCiteToast] = useState<string | null>(null);
+  const citeToastTimerRef = useRef<number | null>(null);
   const [mentionHint, setMentionHint] = useState<{
     questionId: string;
     verse: number;
@@ -47,6 +50,8 @@ export function StudyPage() {
   } | null>(null);
 
   const verseRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const bibleScrollRef = useRef<HTMLDivElement | null>(null);
+  const bibleScrollTopRef = useRef(0);
   const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -57,6 +62,17 @@ export function StudyPage() {
       if (firstQ) setActiveQuestionId(firstQ.id);
     }
   }, [searchParams, setActiveChapterId, setActiveQuestionId]);
+
+  useEffect(() => {
+    if (mobileTab !== 'bible') return;
+    const saved = bibleScrollTopRef.current;
+    if (saved <= 0) return;
+    requestAnimationFrame(() => {
+      if (bibleScrollRef.current) {
+        bibleScrollRef.current.scrollTop = saved;
+      }
+    });
+  }, [mobileTab]);
 
   const chapter =
     BIBLE_CHAPTERS.find((c) => c.id === activeChapterId) ?? BIBLE_CHAPTERS[1];
@@ -105,9 +121,9 @@ export function StudyPage() {
       toggleHighlight(chapter.id, v.verse);
     }
     flashSaved();
-    if (window.innerWidth < 768) {
-      setMobileTab('questions');
-    }
+    if (citeToastTimerRef.current) window.clearTimeout(citeToastTimerRef.current);
+    setCiteToast(`Đã trích dẫn ${chapter.book} ${chapter.chapter}:${v.verse}`);
+    citeToastTimerRef.current = window.setTimeout(() => setCiteToast(null), 1800);
   };
 
   const handleAnswerChange = (
@@ -166,6 +182,8 @@ export function StudyPage() {
   const selectChapter = (id: string) => {
     setActiveChapterId(id);
     setSearchParams({ chapter: id });
+    bibleScrollTopRef.current = 0;
+    if (bibleScrollRef.current) bibleScrollRef.current.scrollTop = 0;
     const firstQ = STUDY_QUESTIONS.find((q) => q.chapterId === id);
     if (firstQ) setActiveQuestionId(firstQ.id);
     setShowResults(false);
@@ -174,6 +192,12 @@ export function StudyPage() {
 
   const biblePane = (
     <div
+      ref={bibleScrollRef}
+      onScroll={(e) => {
+        if (mobileTab === 'bible') {
+          bibleScrollTopRef.current = e.currentTarget.scrollTop;
+        }
+      }}
       className="h-full overflow-y-auto px-6 sm:px-10 md:px-14 py-10 sm:py-14"
       style={{ backgroundColor: 'var(--bg-canvas)' }}
     >
@@ -185,10 +209,25 @@ export function StudyPage() {
           {chapter.book} {chapter.chapter}
         </h1>
 
+        {citeToast && (
+          <div
+            className="fixed bottom-20 left-1/2 -translate-x-1/2 md:bottom-6 z-40 px-3.5 py-1.5 rounded-full text-[12px] font-medium border pointer-events-none"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+              boxShadow: 'var(--shadow-popover)',
+            }}
+          >
+            {citeToast}
+          </div>
+        )}
+
         <div className="space-y-5">
           {chapter.verses.map((v) => {
             const isHighlighted = Boolean(highlights[`${chapter.id}:${v.verse}`]);
             const isLinked = linkedVerseSet.has(v.verse);
+            const isFocused = focusedVerse === v.verse;
 
             return (
               <div
@@ -208,27 +247,12 @@ export function StudyPage() {
                   }}
                 />
 
-                {/* Single subtle + Trích dẫn pill (hidden once submitted read-only) */}
-                {!isChapterLocked && (
-                  <button
-                    type="button"
-                    onClick={() => handleCiteVerse(v)}
-                    className="absolute -top-6 right-0 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border opacity-85 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-card)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--accent)',
-                      boxShadow: 'var(--shadow-card)',
-                    }}
-                  >
-                    <Plus size={11} strokeWidth={2.2} />
-                    Trích dẫn
-                  </button>
-                )}
-
                 {translation !== 'en' && (
                   <p
-                    onClick={() => toggleHighlight(chapter.id, v.verse)}
+                    onClick={() => {
+                      toggleHighlight(chapter.id, v.verse);
+                      setFocusedVerse((prev) => (prev === v.verse ? null : v.verse));
+                    }}
                     title="Bấm để đánh dấu câu này"
                     className="font-serif-bible text-[19px] leading-[1.75] cursor-pointer transition-colors"
                     style={{ color: 'var(--text-primary)' }}
@@ -245,7 +269,10 @@ export function StudyPage() {
 
                 {translation === 'en' && (
                   <p
-                    onClick={() => toggleHighlight(chapter.id, v.verse)}
+                    onClick={() => {
+                      toggleHighlight(chapter.id, v.verse);
+                      setFocusedVerse((prev) => (prev === v.verse ? null : v.verse));
+                    }}
                     className="font-serif-bible text-[19px] leading-[1.72] cursor-pointer"
                     style={{ color: 'var(--text-primary)' }}
                   >
@@ -267,6 +294,35 @@ export function StudyPage() {
                     {v.en}
                   </p>
                 )}
+
+                {/* Contextual inline + Trích dẫn pill (desktop hover or active mobile tap; never overlaps previous verse) */}
+                {!isChapterLocked && (
+                  <div
+                    className={`mt-1 flex justify-end transition-opacity ${
+                      isFocused
+                        ? 'opacity-100'
+                        : 'hidden md:flex md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCiteVerse(v);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border cursor-pointer hover:opacity-85"
+                      style={{
+                        backgroundColor: 'var(--bg-card)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--accent)',
+                        boxShadow: 'var(--shadow-card)',
+                      }}
+                    >
+                      <Plus size={11} strokeWidth={2.2} />
+                      Trích dẫn
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -279,10 +335,10 @@ export function StudyPage() {
 
   const flashcardPane = (
     <div
-      className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-10 sm:py-12 flex flex-col justify-center"
+      className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-10 sm:py-12 flex flex-col"
       style={{ backgroundColor: 'var(--bg-panel)' }}
     >
-      <div className="w-full max-w-[470px] mx-auto space-y-5">
+      <div className="w-full max-w-[470px] mx-auto my-auto space-y-5">
         {/* Progress Header */}
         <div className="flex items-center justify-between gap-3">
           <span
@@ -624,7 +680,14 @@ export function StudyPage() {
             </button>
           </div>
         </div>
-        <div className="flex-1 min-h-0">{mobileTab === 'bible' ? biblePane : rightPane}</div>
+        <div className="flex-1 min-h-0 relative">
+          <div className={mobileTab === 'bible' ? 'h-full block' : 'hidden'}>
+            {biblePane}
+          </div>
+          <div className={mobileTab === 'questions' ? 'h-full block' : 'hidden'}>
+            {rightPane}
+          </div>
+        </div>
       </div>
     </div>
   );

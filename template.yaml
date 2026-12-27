@@ -264,7 +264,7 @@ Resources:
       AllowedOAuthScopes: [openid, email, profile]
       SupportedIdentityProviders: !If
         - HasGoogleOAuth
-        - [Google]
+        - [!Ref GoogleIdP]
         - [COGNITO]
       CallbackURLs:
         - !Sub 'https://${Distribution.DomainName}/'
@@ -317,6 +317,14 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /api/me
             Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        PatchMe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/me
+            Method: PATCH
             Auth:
               Authorizer: CognitoAuthorizer
         TeamList:
