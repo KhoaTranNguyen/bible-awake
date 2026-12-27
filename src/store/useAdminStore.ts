@@ -220,13 +220,17 @@ export const useAdminStore = create<AdminState>()(
         }),
       addLessonToStage: (stage) => {
         const state = get();
-        const allCount = CURRICULUM_LESSONS.length + state.customLessons.length;
-        const nextIndex = allCount + 1;
+        const maxIndex = Math.max(
+          0,
+          ...CURRICULUM_LESSONS.map((l) => l.index),
+          ...state.customLessons.map((l) => l.index),
+        );
+        const nextIndex = maxIndex + 1;
         const stageCount =
           CURRICULUM_LESSONS.filter((l) => l.stage === stage).length +
           state.customLessons.filter((l) => l.stage === stage).length;
         const todayIso = new Date().toISOString().slice(0, 10);
-        const id = `custom-lesson-${Date.now()}`;
+        const id = `custom-lesson-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const created: LessonTemplate = {
           index: nextIndex,
           id,

@@ -48,16 +48,22 @@ const STATUS_META: Record<DerivedStatus, { label: string; bg: string; color: str
   ready: { label: 'Sẵn sàng học', bg: 'var(--sage-soft)', color: 'var(--sage)' },
 };
 
+function formatIsoToDmy(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
 function getDerivedStatus(lesson: MergedAdminLesson): DerivedStatus {
-  const hasContent =
-    lesson.status === 'ready' ||
-    (Boolean(lesson.passageRef) &&
-      Boolean(lesson.youtubeId) &&
+  const hasRealContent =
+    Boolean(lesson.passageRef?.trim()) &&
+    Boolean(lesson.youtubeId) &&
+    (lesson.status === 'ready' ||
       lesson.studyQuestions.some((q) => q.prompt.trim().length > 0));
-  if (hasContent && isLessonDateUnlocked(lesson.unlockDate)) {
+  if (hasRealContent && isLessonDateUnlocked(lesson.unlockDate)) {
     return 'ready';
   }
-  if (lesson.hasOverride || lesson.status === 'ready') {
+  if (lesson.hasOverride || hasRealContent) {
     return 'draft';
   }
   return 'untouched';
@@ -141,15 +147,15 @@ export function AdminPage() {
   );
 
   const stats = useMemo(() => {
-    const ready = lessons.filter((l) => getDerivedStatus(l) === 'ready').length;
+    const untouched = lessons.filter((l) => getDerivedStatus(l) === 'untouched').length;
     const draft = lessons.filter((l) => getDerivedStatus(l) === 'draft').length;
-    const withVideo = lessons.filter((l) => Boolean(l.youtubeId)).length;
+    const ready = lessons.filter((l) => getDerivedStatus(l) === 'ready').length;
     return {
       total: lessons.length,
       stages: allCheckpoints.length,
-      ready,
+      untouched,
       draft,
-      withVideo,
+      ready,
     };
   }, [lessons, allCheckpoints]);
 
@@ -194,8 +200,18 @@ export function AdminPage() {
     if (openPopup) setEditorPopupOpen(true);
   };
 
+  useEffect(() => {
+    setVideoUrlDraft(selectedLesson.youtubeUrl ?? '');
+    setResolveErr(null);
+    setResolveMsg(null);
+  }, [selectedLesson.id, selectedLesson.youtubeUrl]);
+
   const handleAddStage = () => {
     const created = addStage();
+    setSearch('');
+    setStageFilter(0);
+    setOwnerFilter('all');
+    setStatusFilter('all');
     setOpenStages((prev) => ({ ...prev, [created.stage]: true }));
   };
 
@@ -209,7 +225,7 @@ export function AdminPage() {
   };
 
   const handleResolveVideo = async () => {
-    const target = (videoUrlDraft || selectedLesson.youtubeUrl || '').trim();
+    const target = videoUrlDraft.trim();
     if (!target) return;
     setResolving(true);
     setResolveErr(null);
@@ -305,25 +321,22 @@ export function AdminPage() {
       />
 
       <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-6 pb-20">
-        {/* Header & KPI Row */}
-        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
-          <div className="space-y-2.5">
+        {/* Generalized Evergreen Header */}
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 pb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="space-y-3">
             <div>
-              <p
-                className="font-mono-ref text-[10.5px] tracking-[0.18em] uppercase"
-                style={{ color: 'var(--text-subtle)' }}
-              >
-                Không gian biên soạn · Lời Hằng Sống
-              </p>
               <h1
-                className="font-serif-bible text-2xl sm:text-3xl font-semibold mt-0.5"
+                className="font-serif-bible text-2xl sm:text-3xl font-semibold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
-                Quản Lý 78 Bài Học &amp; 26 Chặng
+                Quản lý lộ trình
               </h1>
+              <p className="text-[12.5px] font-mono-ref mt-0.5" style={{ color: 'var(--text-subtle)' }}>
+                {stats.stages} chặng · {stats.total} bài
+              </p>
             </div>
 
-            {/* 2-mode layout switcher for easy comparison */}
+            {/* 2-mode layout switcher */}
             <div
               className="inline-flex items-center p-1 rounded-full border gap-1"
               style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
@@ -358,29 +371,34 @@ export function AdminPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 sm:gap-2.5 text-center">
-            {[
-              { label: 'Tổng bài', value: stats.total },
-              { label: 'Chặng', value: stats.stages },
-              { label: 'Sẵn sàng', value: stats.ready, accent: 'var(--sage)' },
-              { label: 'Có Video', value: `${stats.withVideo}/${stats.total}`, accent: 'var(--accent)' },
-            ].map((kpi) => (
-              <div
-                key={kpi.label}
-                className="px-3 py-2 rounded-xl border min-w-[72px]"
-                style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
-              >
-                <div
-                  className="font-mono-ref text-sm sm:text-base font-semibold leading-tight"
-                  style={{ color: kpi.accent ?? 'var(--text-primary)' }}
+          {/* Compact interactive status summary pills (click to filter) */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'untouched', count: stats.untouched },
+                { id: 'draft', count: stats.draft },
+                { id: 'ready', count: stats.ready },
+              ] as const
+            ).map((item) => {
+              const meta = STATUS_META[item.id];
+              const active = statusFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setStatusFilter(active ? 'all' : item.id)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] cursor-pointer transition-all"
+                  style={{
+                    backgroundColor: active ? meta.color : meta.bg,
+                    borderColor: active ? meta.color : 'var(--border-subtle)',
+                    color: active ? '#FAF9F6' : meta.color,
+                  }}
                 >
-                  {kpi.value}
-                </div>
-                <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-subtle)' }}>
-                  {kpi.label}
-                </div>
-              </div>
-            ))}
+                  <span className="font-medium">{meta.label}</span>
+                  <span className="font-mono-ref font-semibold">{item.count}</span>
+                </button>
+              );
+            })}
           </div>
         </header>
 
@@ -421,9 +439,36 @@ export function AdminPage() {
 
             {/* Stage Accordions (with + Thêm bài inside each stage; click lesson -> opens 2-column editor popup) */}
             <div className="space-y-3">
-              {filteredStages.map(({ checkpoint, stageLessons }) => {
-                const isOpen = ownerFilter !== 'all' || Boolean(openStages[checkpoint.stage]);
-                const readyCount = stageLessons.filter((l) => l.status === 'ready').length;
+              {filteredStages.length === 0 ? (
+                <div
+                  className="rounded-2xl border p-8 text-center space-y-3"
+                  style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <p className="text-[13.5px]" style={{ color: 'var(--text-muted)' }}>
+                    Không có chặng nào khớp bộ lọc hiện tại.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('');
+                      setStageFilter(0);
+                      setOwnerFilter('all');
+                      setStatusFilter('all');
+                    }}
+                    className="tactile-pill text-[12.5px] font-medium px-4 py-1.5 rounded-full cursor-pointer"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    Đặt lại bộ lọc
+                  </button>
+                </div>
+              ) : filteredStages.map(({ checkpoint, stageLessons }) => {
+                const isOpen =
+                  search.trim() !== '' ||
+                  ownerFilter !== 'all' ||
+                  statusFilter !== 'all' ||
+                  Boolean(openStages[checkpoint.stage]);
+                const readyCount = stageLessons.filter((l) => getDerivedStatus(l) === 'ready').length;
+                const draftCount = stageLessons.filter((l) => getDerivedStatus(l) === 'draft').length;
                 return (
                   <div
                     key={checkpoint.id}
@@ -451,6 +496,14 @@ export function AdminPage() {
                           <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
                             {stageLessons.length} bài
                           </span>
+                          {draftCount > 0 && (
+                            <span
+                              className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                            >
+                              {draftCount} bản nháp
+                            </span>
+                          )}
                           {readyCount > 0 && (
                             <span
                               className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
@@ -480,7 +533,8 @@ export function AdminPage() {
                         style={{ borderColor: 'var(--border-subtle)' }}
                       >
                         {stageLessons.map((lesson) => {
-                          const isReady = lesson.status === 'ready';
+                          const derived = getDerivedStatus(lesson);
+                          const statusMeta = STATUS_META[derived];
                           return (
                             <button
                               key={lesson.id}
@@ -488,17 +542,31 @@ export function AdminPage() {
                               onClick={() => handleSelectLesson(lesson, true)}
                               className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left cursor-pointer transition-colors hover:opacity-90"
                               style={{
-                                backgroundColor: isReady ? 'var(--bg-canvas)' : 'var(--bg-panel)',
-                                borderColor: isReady ? 'var(--accent)' : 'var(--border-subtle)',
+                                backgroundColor:
+                                  derived === 'untouched' ? 'var(--bg-panel)' : 'var(--bg-canvas)',
+                                borderColor:
+                                  derived === 'ready'
+                                    ? 'var(--sage)'
+                                    : derived === 'draft'
+                                      ? 'var(--accent)'
+                                      : 'var(--border-subtle)',
                               }}
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 <span
                                   className="w-7 h-7 rounded-full font-mono-ref text-[11.5px] font-semibold flex items-center justify-center shrink-0"
                                   style={{
-                                    backgroundColor: isReady ? 'var(--accent)' : 'var(--bg-card)',
-                                    color: isReady ? '#FAF9F6' : 'var(--text-subtle)',
-                                    border: isReady ? 'none' : '1px solid var(--border-subtle)',
+                                    backgroundColor:
+                                      derived === 'ready'
+                                        ? 'var(--sage)'
+                                        : derived === 'draft'
+                                          ? 'var(--accent)'
+                                          : 'var(--bg-card)',
+                                    color: derived === 'untouched' ? 'var(--text-subtle)' : '#FAF9F6',
+                                    border:
+                                      derived === 'untouched'
+                                        ? '1px solid var(--border-subtle)'
+                                        : 'none',
                                   }}
                                 >
                                   {lesson.index}
@@ -521,13 +589,21 @@ export function AdminPage() {
                               </div>
 
                               <div className="flex flex-col items-end gap-1 shrink-0">
-                                <span
-                                  className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full"
-                                  style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
-                                >
-                                  <User size={10} />
-                                  {lesson.owner}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
+                                    style={{ backgroundColor: statusMeta.bg, color: statusMeta.color }}
+                                  >
+                                    {statusMeta.label}
+                                  </span>
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full"
+                                    style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
+                                  >
+                                    <User size={10} />
+                                    {lesson.owner}
+                                  </span>
+                                </div>
                                 <span
                                   className="font-mono-ref text-[10px]"
                                   style={{ color: 'var(--text-subtle)' }}
@@ -560,6 +636,12 @@ export function AdminPage() {
                                 type="button"
                                 onClick={() => {
                                   if (window.confirm(`Xóa Chặng ${checkpoint.stage} và các bài bên trong?`)) {
+                                    if (selectedLesson.stage === checkpoint.stage) {
+                                      const fallbackId =
+                                        lessons.find((l) => l.stage !== checkpoint.stage)?.id ?? '';
+                                      setSelectedId(fallbackId);
+                                      setEditorPopupOpen(false);
+                                    }
                                     deleteCustomStage(checkpoint.stage);
                                   }
                                 }}
@@ -762,13 +844,19 @@ export function AdminPage() {
                     <span className="font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--accent)' }}>
                       Chặng {checkpoint.stage}
                     </span>
-                    <span>Nhìn lại · {checkpoint.unlockDateDisplay}</span>
+                    <span>
+                      Nhìn lại ·{' '}
+                      {rewindOverrides[checkpoint.stage]?.unlockDate
+                        ? formatIsoToDmy(rewindOverrides[checkpoint.stage]!.unlockDate!)
+                        : checkpoint.unlockDateDisplay}
+                    </span>
                   </div>
 
                   <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
                     {stageLessons.map((lesson) => {
                       const active = lesson.id === selectedLesson.id;
-                      const isReady = lesson.status === 'ready';
+                      const derived = getDerivedStatus(lesson);
+                      const statusMeta = STATUS_META[derived];
                       return (
                         <button
                           key={lesson.id}
@@ -784,8 +872,8 @@ export function AdminPage() {
                             <span
                               className="w-6 h-6 rounded-full font-mono-ref text-[11px] font-semibold flex items-center justify-center shrink-0"
                               style={{
-                                backgroundColor: isReady ? 'var(--sage-soft)' : 'var(--bg-panel)',
-                                color: isReady ? 'var(--sage)' : 'var(--text-muted)',
+                                backgroundColor: statusMeta.bg,
+                                color: statusMeta.color,
                               }}
                             >
                               {lesson.index}
@@ -1036,9 +1124,10 @@ export function AdminPage() {
                     <input
                       type="date"
                       value={selectedLesson.unlockDate}
-                      onChange={(e) =>
-                        updateLesson(selectedLesson.id, { unlockDate: e.target.value })
-                      }
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        updateLesson(selectedLesson.id, { unlockDate: e.target.value });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
@@ -1124,7 +1213,7 @@ export function AdminPage() {
                     />
                     <input
                       type="text"
-                      value={videoUrlDraft || selectedLesson.youtubeUrl || ''}
+                      value={videoUrlDraft}
                       onChange={(e) => setVideoUrlDraft(e.target.value)}
                       placeholder="https://youtu.be/..."
                       className="w-full pl-8 pr-3 py-2 rounded-xl border text-[13px] outline-none"
