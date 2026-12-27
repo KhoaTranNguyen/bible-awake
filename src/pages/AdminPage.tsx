@@ -1141,7 +1141,7 @@ export function AdminPage() {
                         (_, i) => i + 1,
                       ).map((num) => (
                         <option key={num} value={num}>
-                          Đoạn {num}
+                          {num}
                         </option>
                       ))}
                     </select>
