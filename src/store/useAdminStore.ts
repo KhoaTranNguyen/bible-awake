@@ -129,13 +129,28 @@ export interface CustomStageDraft {
   unlockDateDisplay: string;
 }
 
+export interface RewindOverride {
+  title?: string;
+  subtitle?: string;
+  unlockDate?: string;
+  threadInsight1?: string;
+  threadInsight2?: string;
+  fallbackAnchorRef?: string;
+  fallbackAnchorText?: string;
+  updatedAt?: number;
+}
+
 interface AdminState {
   overrides: Record<string, LessonDraftOverride>;
+  rewindOverrides: Record<number, RewindOverride>;
   customStages: CustomStageDraft[];
   customLessons: LessonTemplate[];
   updateLesson: (lessonId: string, patch: Partial<LessonDraftOverride>) => void;
+  updateRewind: (stage: number, patch: Partial<RewindOverride>) => void;
   addStage: () => CustomStageDraft;
+  deleteCustomStage: (stage: number) => void;
   addLessonToStage: (stage: number) => LessonTemplate;
+  deleteCustomLesson: (lessonId: string) => void;
   resetLesson: (lessonId: string) => void;
   resetAll: () => void;
 }
@@ -144,6 +159,7 @@ export const useAdminStore = create<AdminState>()(
   persist(
     (set, get) => ({
       overrides: {},
+      rewindOverrides: {},
       customStages: [],
       customLessons: [],
       updateLesson: (lessonId, patch) =>
@@ -152,6 +168,17 @@ export const useAdminStore = create<AdminState>()(
             ...state.overrides,
             [lessonId]: {
               ...(state.overrides[lessonId] ?? {}),
+              ...patch,
+              updatedAt: Date.now(),
+            },
+          },
+        })),
+      updateRewind: (stage, patch) =>
+        set((state) => ({
+          rewindOverrides: {
+            ...state.rewindOverrides,
+            [stage]: {
+              ...(state.rewindOverrides[stage] ?? {}),
               ...patch,
               updatedAt: Date.now(),
             },
@@ -175,6 +202,22 @@ export const useAdminStore = create<AdminState>()(
         set({ customStages: [...state.customStages, created] });
         return created;
       },
+      deleteCustomStage: (stage) =>
+        set((state) => {
+          const nextRw = { ...state.rewindOverrides };
+          delete nextRw[stage];
+          const removedIds = new Set(
+            state.customLessons.filter((l) => l.stage === stage).map((l) => l.id),
+          );
+          const nextOverrides = { ...state.overrides };
+          for (const id of removedIds) delete nextOverrides[id];
+          return {
+            customStages: state.customStages.filter((s) => s.stage !== stage),
+            customLessons: state.customLessons.filter((l) => l.stage !== stage),
+            overrides: nextOverrides,
+            rewindOverrides: nextRw,
+          };
+        }),
       addLessonToStage: (stage) => {
         const state = get();
         const allCount = CURRICULUM_LESSONS.length + state.customLessons.length;
@@ -215,13 +258,23 @@ export const useAdminStore = create<AdminState>()(
         set({ customLessons: [...state.customLessons, created] });
         return created;
       },
+      deleteCustomLesson: (lessonId) =>
+        set((state) => {
+          const nextOverrides = { ...state.overrides };
+          delete nextOverrides[lessonId];
+          return {
+            customLessons: state.customLessons.filter((l) => l.id !== lessonId),
+            overrides: nextOverrides,
+          };
+        }),
       resetLesson: (lessonId) =>
         set((state) => {
           const next = { ...state.overrides };
           delete next[lessonId];
           return { overrides: next };
         }),
-      resetAll: () => set({ overrides: {}, customStages: [], customLessons: [] }),
+      resetAll: () =>
+        set({ overrides: {}, rewindOverrides: {}, customStages: [], customLessons: [] }),
     }),
     { name: 'bible-study-admin-v1' },
   ),

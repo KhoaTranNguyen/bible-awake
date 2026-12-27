@@ -59,13 +59,26 @@ function formatDuration(sec?: number): string {
 export function AdminPage() {
   const {
     overrides,
+    rewindOverrides,
     customStages,
     customLessons,
     updateLesson,
+    updateRewind,
     addStage,
+    deleteCustomStage,
     addLessonToStage,
+    deleteCustomLesson,
     resetLesson,
   } = useAdminStore();
+  const customLessonIds = useMemo(
+    () => new Set(customLessons.map((l) => l.id)),
+    [customLessons],
+  );
+  const customStageNumbers = useMemo(
+    () => new Set(customStages.map((s) => s.stage)),
+    [customStages],
+  );
+  const [editingRewindStage, setEditingRewindStage] = useState<number | null>(null);
   const lessons = useMemo(
     () => getAllMergedLessons(overrides, customLessons),
     [overrides, customLessons],
@@ -119,13 +132,16 @@ export function AdminPage() {
   }, [lessons, allCheckpoints]);
 
   useEffect(() => {
-    if (!editorPopupOpen) return;
+    if (!editorPopupOpen && editingRewindStage === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditorPopupOpen(false);
+      if (e.key === 'Escape') {
+        setEditorPopupOpen(false);
+        setEditingRewindStage(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editorPopupOpen]);
+  }, [editorPopupOpen, editingRewindStage]);
 
   const filteredStages = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -501,28 +517,55 @@ export function AdminPage() {
                           );
                         })}
 
-                        {/* Rewind Milestone Row + Add Lesson Button */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <span
-                            className="inline-flex items-center gap-2 text-[12px] font-medium"
-                            style={{ color: 'var(--text-subtle)' }}
-                          >
-                            <Sparkles size={13} style={{ color: 'var(--accent)' }} />
-                            {checkpoint.title}
-                          </span>
+                        {/* Rewind Milestone Editor + Add Lesson + Delete Custom Stage */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-dashed" style={{ borderColor: 'var(--border-subtle)' }}>
                           <button
                             type="button"
-                            onClick={() => handleAddLesson(checkpoint.stage)}
-                            className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-85"
+                            onClick={() => setEditingRewindStage(checkpoint.stage)}
+                            className="inline-flex items-center gap-2 text-[12px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-opacity hover:opacity-80"
                             style={{
-                              backgroundColor: 'var(--bg-canvas)',
-                              borderColor: 'var(--accent)',
+                              backgroundColor: 'var(--accent-soft)',
                               color: 'var(--accent)',
                             }}
                           >
-                            <Plus size={13} />
-                            Thêm bài vào Chặng {checkpoint.stage}
+                            <Sparkles size={13} />
+                            Soạn {rewindOverrides[checkpoint.stage]?.title || checkpoint.title}
                           </button>
+
+                          <div className="flex items-center gap-1.5">
+                            {customStageNumbers.has(checkpoint.stage) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm(`Xóa Chặng ${checkpoint.stage} và các bài bên trong?`)) {
+                                    deleteCustomStage(checkpoint.stage);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-[11.5px] font-medium px-2.5 py-1.5 rounded-full border cursor-pointer hover:opacity-80"
+                                style={{
+                                  backgroundColor: 'var(--bg-panel)',
+                                  borderColor: 'var(--border-subtle)',
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                <Trash2 size={12} />
+                                Xóa chặng
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleAddLesson(checkpoint.stage)}
+                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-85"
+                              style={{
+                                backgroundColor: 'var(--bg-canvas)',
+                                borderColor: 'var(--accent)',
+                                color: 'var(--accent)',
+                              }}
+                            >
+                              <Plus size={13} />
+                              Thêm bài vào Chặng {checkpoint.stage}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -799,6 +842,29 @@ export function AdminPage() {
               </div>
 
               <div className="flex items-center gap-2">
+                {customLessonIds.has(selectedLesson.id) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Xóa "${selectedLesson.topic}"?`)) {
+                        const fallbackId = lessons.find((l) => l.id !== selectedLesson.id)?.id ?? '';
+                        deleteCustomLesson(selectedLesson.id);
+                        setSelectedId(fallbackId);
+                        setEditorPopupOpen(false);
+                      }
+                    }}
+                    title="Xóa bài mới tạo"
+                    className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border cursor-pointer hover:opacity-80"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <Trash2 size={11} />
+                    Xóa bài
+                  </button>
+                )}
                 {selectedLesson.hasOverride && (
                   <button
                     type="button"
@@ -1311,6 +1377,217 @@ export function AdminPage() {
         </div>
         </div>
         )}
+
+        {/* Rewind Checkpoint Manual Editor Modal */}
+        {editingRewindStage !== null && (() => {
+          const cp = allCheckpoints.find((c) => c.stage === editingRewindStage);
+          if (!cp) return null;
+          const rw = rewindOverrides[editingRewindStage] ?? {};
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setEditingRewindStage(null);
+              }}
+            >
+              <div
+                className="w-full max-w-[560px] max-h-[90vh] overflow-y-auto rounded-3xl border p-6 space-y-4"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-subtle)',
+                  boxShadow: 'var(--shadow-popover)',
+                }}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p
+                      className="font-mono-ref text-[10.5px] uppercase tracking-[0.16em]"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      Biên soạn mốc Nhìn lại
+                    </p>
+                    <h2
+                      className="font-serif-bible text-xl font-semibold mt-0.5"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      Chặng {editingRewindStage}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingRewindStage(null)}
+                    aria-label="Đóng trình soạn Nhìn lại"
+                    className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer hover:opacity-75"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <X size={15} strokeWidth={2.2} />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="block space-y-1">
+                      <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                        Tiêu đề mốc
+                      </span>
+                      <input
+                        type="text"
+                        value={rw.title ?? cp.title}
+                        onChange={(e) => updateRewind(editingRewindStage, { title: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-panel)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                        Ngày mở khóa
+                      </span>
+                      <input
+                        type="date"
+                        value={rw.unlockDate ?? cp.unlockDate}
+                        onChange={(e) =>
+                          updateRewind(editingRewindStage, { unlockDate: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-panel)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      Thông điệp chủ đề chặng
+                    </span>
+                    <input
+                      type="text"
+                      value={rw.subtitle ?? ''}
+                      placeholder="vd: Ba bước đi, một sợi chỉ"
+                      onChange={(e) => updateRewind(editingRewindStage, { subtitle: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-panel)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      Sợi chỉ đỏ 1 (Bài 1 → Bài 2)
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={rw.threadInsight1 ?? ''}
+                      placeholder="Ý liên kết giữa bài đầu và bài giữa trong chặng..."
+                      onChange={(e) =>
+                        updateRewind(editingRewindStage, { threadInsight1: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border text-[12.5px] outline-none resize-none"
+                      style={{
+                        backgroundColor: 'var(--bg-panel)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      Sợi chỉ đỏ 2 (Bài 2 → Bài 3)
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={rw.threadInsight2 ?? ''}
+                      placeholder="Ý liên kết giữa bài giữa và bài cuối trong chặng..."
+                      onChange={(e) =>
+                        updateRewind(editingRewindStage, { threadInsight2: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border text-[12.5px] outline-none resize-none"
+                      style={{
+                        backgroundColor: 'var(--bg-panel)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="block space-y-1">
+                      <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                        Tham chiếu câu neo
+                      </span>
+                      <input
+                        type="text"
+                        value={rw.fallbackAnchorRef ?? ''}
+                        placeholder="vd: Rô-ma 10:9"
+                        onChange={(e) =>
+                          updateRewind(editingRewindStage, { fallbackAnchorRef: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border text-[12.5px] font-mono-ref outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-panel)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                    </label>
+
+                    <label className="block space-y-1 sm:col-span-2">
+                      <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                        Câu Kinh Thánh neo mặc định
+                      </span>
+                      <input
+                        type="text"
+                        value={rw.fallbackAnchorText ?? ''}
+                        placeholder="Nội dung câu Kinh Thánh gợi ý..."
+                        onChange={(e) =>
+                          updateRewind(editingRewindStage, { fallbackAnchorText: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border text-[12.5px] outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-panel)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between gap-2">
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full"
+                    style={{ backgroundColor: 'var(--sage-soft)', color: 'var(--sage)' }}
+                  >
+                    <Check size={11} />
+                    Tự lưu nháp
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingRewindStage(null)}
+                    className="tactile-btn text-[12.5px] font-semibold px-5 py-2 rounded-full cursor-pointer"
+                  >
+                    Xong
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </main>
     </div>
   );
