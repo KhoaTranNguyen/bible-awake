@@ -702,18 +702,18 @@ export function VideoPage() {
         }
       />
 
-      {/* Desktop Split-Pane: LEFT = Flashcards, RIGHT = Video + Animated CC */}
+      {/* Desktop Split-Pane: LEFT = Video + Animated CC, RIGHT = Flashcards */}
       <div className="hidden md:flex flex-1 min-h-0">
         <PanelGroup direction="horizontal" autoSaveId="bible-video-split">
-          <Panel defaultSize={44} minSize={30}>
-            {flashcardPane}
+          <Panel defaultSize={56} minSize={38}>
+            {videoPane}
           </Panel>
           <PanelResizeHandle
             className="w-[1px] transition-colors hover:w-[3px] cursor-col-resize"
             style={{ backgroundColor: 'var(--border-subtle)' }}
           />
-          <Panel defaultSize={56} minSize={38}>
-            {videoPane}
+          <Panel defaultSize={44} minSize={30}>
+            {flashcardPane}
           </Panel>
         </PanelGroup>
       </div>
