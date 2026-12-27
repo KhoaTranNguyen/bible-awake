@@ -1,0 +1,4324 @@
+import type { QuestionKind } from '../types';
+
+export type CurriculumOwner = 'Quân' | 'Khoa' | 'Giao';
+export type LessonContentStatus = 'ready' | 'draft';
+
+export interface QuestionSlotTemplate {
+  order: number;
+  kind: QuestionKind;
+  tag: string;
+}
+
+export interface LessonTemplate {
+  index: number;
+  id: string;
+  /** Chặng 1..26 (mỗi chặng gồm 3 bài liên tiếp + 1 mốc Nhìn lại) */
+  stage: number;
+  stageLessonOrder: 1 | 2 | 3;
+  topic: string;
+  book: string;
+  /** Mã nguyên tắc từ kênh @KinhThanhUngDung (khác với số đoạn Kinh Thánh) */
+  principleCode: string;
+  owner: CurriculumOwner;
+  /** ISO YYYY-MM-DD dùng để kiểm tra mở khóa theo ngày */
+  unlockDate: string;
+  unlockDateDisplay: string;
+  /** Điền khi đã đối chiếu video để lấy đúng đoạn KT trên bible.helloao.org */
+  chapterId: string | null;
+  passageRef: string | null;
+  videoId: string;
+  youtubeId: string | null;
+  youtubeUrl: string | null;
+  vttPath: string | null;
+  status: LessonContentStatus;
+  studyQuestionSlots: QuestionSlotTemplate[];
+  videoQuestionSlots: QuestionSlotTemplate[];
+}
+
+export interface RewindCheckpointTemplate {
+  stage: number;
+  id: string;
+  title: string;
+  afterLessonIndex: number;
+  lessonIds: string[];
+  topics: string[];
+  unlockDate: string;
+  unlockDateDisplay: string;
+  status: LessonContentStatus;
+}
+
+export const CURRICULUM_SOURCE_CHANNEL = 'https://www.youtube.com/@KinhThanhUngDung';
+
+export const CURRICULUM_TOTAL_LESSONS = 78;
+export const CURRICULUM_TOTAL_STAGES = 26;
+
+export const CURRICULUM_LESSONS: LessonTemplate[] = 
+[
+  {
+    "index": 1,
+    "id": "lesson-dia-vi-moi",
+    "stage": 1,
+    "stageLessonOrder": 1,
+    "topic": "Địa Vị Mới",
+    "book": "Rô-ma",
+    "principleCode": "NT10",
+    "owner": "Quân",
+    "unlockDate": "2027-01-04",
+    "unlockDateDisplay": "04/01/2027",
+    "chapterId": "rom-10",
+    "passageRef": "Rô-ma 10",
+    "videoId": "vid-rom-10",
+    "youtubeId": "9RU98lyPmSQ",
+    "youtubeUrl": "https://youtu.be/9RU98lyPmSQ",
+    "vttPath": "/data/subtitles/9RU98lyPmSQ.vi.vtt",
+    "status": "ready",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 2,
+    "id": "lesson-giao-uoc-moi",
+    "stage": 1,
+    "stageLessonOrder": 2,
+    "topic": "Giao Ước Mới",
+    "book": "Hê-bơ-rơ",
+    "principleCode": "NT13",
+    "owner": "Khoa",
+    "unlockDate": "2027-01-07",
+    "unlockDateDisplay": "07/01/2027",
+    "chapterId": "heb-13",
+    "passageRef": "Hê-bơ-rơ 13",
+    "videoId": "vid-heb-13",
+    "youtubeId": "rPXNc5JI6KY",
+    "youtubeUrl": "https://youtu.be/rPXNc5JI6KY",
+    "vttPath": "/data/subtitles/rPXNc5JI6KY.vi.vtt",
+    "status": "ready",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 3,
+    "id": "lesson-song-doi-moi",
+    "stage": 1,
+    "stageLessonOrder": 3,
+    "topic": "Sống Đổi Mới",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT13",
+    "owner": "Giao",
+    "unlockDate": "2027-01-08",
+    "unlockDateDisplay": "08/01/2027",
+    "chapterId": "1co-13",
+    "passageRef": "I Cô-rinh-tô 13",
+    "videoId": "vid-1co-13",
+    "youtubeId": "Oib5sVxEyYs",
+    "youtubeUrl": "https://youtu.be/Oib5sVxEyYs",
+    "vttPath": "/data/subtitles/Oib5sVxEyYs.vi.vtt",
+    "status": "ready",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 4,
+    "id": "lesson-04-luk-nt49",
+    "stage": 2,
+    "stageLessonOrder": 1,
+    "topic": "Đức Chúa Trời Toàn Trị",
+    "book": "Lu-ca",
+    "principleCode": "NT49",
+    "owner": "Giao",
+    "unlockDate": "2027-01-11",
+    "unlockDateDisplay": "11/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-04-luk-nt49",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 5,
+    "id": "lesson-05-act-nt23",
+    "stage": 2,
+    "stageLessonOrder": 2,
+    "topic": "Đức Chúa Trời Toàn Trị",
+    "book": "Công vụ",
+    "principleCode": "NT23",
+    "owner": "Quân",
+    "unlockDate": "2027-01-14",
+    "unlockDateDisplay": "14/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-05-act-nt23",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 6,
+    "id": "lesson-06-jhn-nt2",
+    "stage": 2,
+    "stageLessonOrder": 3,
+    "topic": "Đức Chúa Trời Toàn Trị",
+    "book": "Giăng",
+    "principleCode": "NT2",
+    "owner": "Khoa",
+    "unlockDate": "2027-01-15",
+    "unlockDateDisplay": "15/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-06-jhn-nt2",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 7,
+    "id": "lesson-07-jhn-nt6",
+    "stage": 3,
+    "stageLessonOrder": 1,
+    "topic": "Sự Tái Sinh",
+    "book": "Giăng",
+    "principleCode": "NT6",
+    "owner": "Khoa",
+    "unlockDate": "2027-01-18",
+    "unlockDateDisplay": "18/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-07-jhn-nt6",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 8,
+    "id": "lesson-08-jhn-nt22",
+    "stage": 3,
+    "stageLessonOrder": 2,
+    "topic": "Sự An Ninh",
+    "book": "Giăng",
+    "principleCode": "NT22",
+    "owner": "Giao",
+    "unlockDate": "2027-01-21",
+    "unlockDateDisplay": "21/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-08-jhn-nt22",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 9,
+    "id": "lesson-09-rom-nt16",
+    "stage": 3,
+    "stageLessonOrder": 3,
+    "topic": "Sự An Ninh",
+    "book": "Rô-ma",
+    "principleCode": "NT16",
+    "owner": "Quân",
+    "unlockDate": "2027-01-22",
+    "unlockDateDisplay": "22/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-09-rom-nt16",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 10,
+    "id": "lesson-10-mat-nt20",
+    "stage": 4,
+    "stageLessonOrder": 1,
+    "topic": "Đức Tin Sống",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT20",
+    "owner": "Quân",
+    "unlockDate": "2027-01-25",
+    "unlockDateDisplay": "25/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-10-mat-nt20",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 11,
+    "id": "lesson-11-mat-nt42",
+    "stage": 4,
+    "stageLessonOrder": 2,
+    "topic": "Đức Tin Sống",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT42",
+    "owner": "Khoa",
+    "unlockDate": "2027-01-28",
+    "unlockDateDisplay": "28/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-11-mat-nt42",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 12,
+    "id": "lesson-12-2co-nt7",
+    "stage": 4,
+    "stageLessonOrder": 3,
+    "topic": "Sự Bền Đổ",
+    "book": "II Cô-rinh-tô",
+    "principleCode": "NT7",
+    "owner": "Giao",
+    "unlockDate": "2027-01-29",
+    "unlockDateDisplay": "29/01/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-12-2co-nt7",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 13,
+    "id": "lesson-13-luk-nt30",
+    "stage": 5,
+    "stageLessonOrder": 1,
+    "topic": "Sự Ăn Năn",
+    "book": "Lu-ca",
+    "principleCode": "NT30",
+    "owner": "Giao",
+    "unlockDate": "2027-02-15",
+    "unlockDateDisplay": "15/02/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-13-luk-nt30",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 14,
+    "id": "lesson-14-mrk-nt4",
+    "stage": 5,
+    "stageLessonOrder": 2,
+    "topic": "Sự Biến Đổi",
+    "book": "Mác",
+    "principleCode": "NT4",
+    "owner": "Quân",
+    "unlockDate": "2027-02-18",
+    "unlockDateDisplay": "18/02/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-14-mrk-nt4",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 15,
+    "id": "lesson-15-eph-nt10",
+    "stage": 5,
+    "stageLessonOrder": 3,
+    "topic": "Bước Đi Cách Xứng Đáng",
+    "book": "Ê-phê-sô",
+    "principleCode": "NT10",
+    "owner": "Khoa",
+    "unlockDate": "2027-02-19",
+    "unlockDateDisplay": "19/02/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-15-eph-nt10",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 16,
+    "id": "lesson-16-eph-nt11",
+    "stage": 6,
+    "stageLessonOrder": 1,
+    "topic": "Bước Đi Cách Xứng Đáng",
+    "book": "Ê-phê-sô",
+    "principleCode": "NT11",
+    "owner": "Khoa",
+    "unlockDate": "2027-02-22",
+    "unlockDateDisplay": "22/02/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-16-eph-nt11",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 17,
+    "id": "lesson-17-eph-nt12",
+    "stage": 6,
+    "stageLessonOrder": 2,
+    "topic": "Bước Đi Cách Xứng Đáng",
+    "book": "Ê-phê-sô",
+    "principleCode": "NT12",
+    "owner": "Giao",
+    "unlockDate": "2027-02-25",
+    "unlockDateDisplay": "25/02/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-17-eph-nt12",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 18,
+    "id": "lesson-18-eph-nt13",
+    "stage": 6,
+    "stageLessonOrder": 3,
+    "topic": "Bước Đi Cách Xứng Đáng",
+    "book": "Ê-phê-sô",
+    "principleCode": "NT13",
+    "owner": "Quân",
+    "unlockDate": "2027-02-26",
+    "unlockDateDisplay": "26/02/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-18-eph-nt13",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 19,
+    "id": "lesson-19-rom-nt9",
+    "stage": 7,
+    "stageLessonOrder": 1,
+    "topic": "Ân Điển",
+    "book": "Rô-ma",
+    "principleCode": "NT9",
+    "owner": "Quân",
+    "unlockDate": "2027-03-01",
+    "unlockDateDisplay": "01/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-19-rom-nt9",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 20,
+    "id": "lesson-20-rom-nt18",
+    "stage": 7,
+    "stageLessonOrder": 2,
+    "topic": "Ân Điển",
+    "book": "Rô-ma",
+    "principleCode": "NT18",
+    "owner": "Khoa",
+    "unlockDate": "2027-03-04",
+    "unlockDateDisplay": "04/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-20-rom-nt18",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 21,
+    "id": "lesson-21-rom-nt19",
+    "stage": 7,
+    "stageLessonOrder": 3,
+    "topic": "Ân Điển",
+    "book": "Rô-ma",
+    "principleCode": "NT19",
+    "owner": "Giao",
+    "unlockDate": "2027-03-05",
+    "unlockDateDisplay": "05/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-21-rom-nt19",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 22,
+    "id": "lesson-22-1co-nt1",
+    "stage": 8,
+    "stageLessonOrder": 1,
+    "topic": "Ân Điển",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT1",
+    "owner": "Giao",
+    "unlockDate": "2027-03-08",
+    "unlockDateDisplay": "08/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-22-1co-nt1",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 23,
+    "id": "lesson-23-1co-nt4",
+    "stage": 8,
+    "stageLessonOrder": 2,
+    "topic": "Sự Đáp Ứng",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT4",
+    "owner": "Quân",
+    "unlockDate": "2027-03-11",
+    "unlockDateDisplay": "11/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-23-1co-nt4",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 24,
+    "id": "lesson-24-eph-nt8",
+    "stage": 8,
+    "stageLessonOrder": 3,
+    "topic": "Sự Đáp Ứng",
+    "book": "Ê-phê-sô",
+    "principleCode": "NT8",
+    "owner": "Khoa",
+    "unlockDate": "2027-03-12",
+    "unlockDateDisplay": "12/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-24-eph-nt8",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 25,
+    "id": "lesson-25-act-nt13",
+    "stage": 9,
+    "stageLessonOrder": 1,
+    "topic": "Sự Bắt Bớ",
+    "book": "Công vụ",
+    "principleCode": "NT13",
+    "owner": "Khoa",
+    "unlockDate": "2027-03-15",
+    "unlockDateDisplay": "15/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-25-act-nt13",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 26,
+    "id": "lesson-26-mat-nt12",
+    "stage": 9,
+    "stageLessonOrder": 2,
+    "topic": "Yêu Như Chúa Yêu",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT12",
+    "owner": "Giao",
+    "unlockDate": "2027-03-18",
+    "unlockDateDisplay": "18/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-26-mat-nt12",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 27,
+    "id": "lesson-27-luk-nt17",
+    "stage": 9,
+    "stageLessonOrder": 3,
+    "topic": "Sự Thương Xót",
+    "book": "Lu-ca",
+    "principleCode": "NT17",
+    "owner": "Quân",
+    "unlockDate": "2027-03-19",
+    "unlockDateDisplay": "19/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-27-luk-nt17",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 28,
+    "id": "lesson-28-jas-nt10",
+    "stage": 10,
+    "stageLessonOrder": 1,
+    "topic": "Sự Khiêm Nhường",
+    "book": "Gia-cơ",
+    "principleCode": "NT10",
+    "owner": "Quân",
+    "unlockDate": "2027-03-22",
+    "unlockDateDisplay": "22/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-28-jas-nt10",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 29,
+    "id": "lesson-29-mat-nt14",
+    "stage": 10,
+    "stageLessonOrder": 2,
+    "topic": "Động Cơ Thuần Khiết",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT14",
+    "owner": "Khoa",
+    "unlockDate": "2027-03-25",
+    "unlockDateDisplay": "25/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-29-mat-nt14",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 30,
+    "id": "lesson-30-mrk-nt15",
+    "stage": 10,
+    "stageLessonOrder": 3,
+    "topic": "Động Cơ Thuần Khiết",
+    "book": "Mác",
+    "principleCode": "NT15",
+    "owner": "Giao",
+    "unlockDate": "2027-03-26",
+    "unlockDateDisplay": "26/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-30-mrk-nt15",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 31,
+    "id": "lesson-31-luk-nt21",
+    "stage": 11,
+    "stageLessonOrder": 1,
+    "topic": "Sự Quân Bình",
+    "book": "Lu-ca",
+    "principleCode": "NT21",
+    "owner": "Giao",
+    "unlockDate": "2027-03-29",
+    "unlockDateDisplay": "29/03/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-31-luk-nt21",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 32,
+    "id": "lesson-32-luk-nt29",
+    "stage": 11,
+    "stageLessonOrder": 2,
+    "topic": "Sự Quân Bình",
+    "book": "Lu-ca",
+    "principleCode": "NT29",
+    "owner": "Quân",
+    "unlockDate": "2027-04-01",
+    "unlockDateDisplay": "01/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-32-luk-nt29",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 33,
+    "id": "lesson-33-act-nt1",
+    "stage": 11,
+    "stageLessonOrder": 3,
+    "topic": "Sự Quân Bình",
+    "book": "Công vụ",
+    "principleCode": "NT1",
+    "owner": "Khoa",
+    "unlockDate": "2027-04-02",
+    "unlockDateDisplay": "02/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-33-act-nt1",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 34,
+    "id": "lesson-34-1pe-nt8",
+    "stage": 12,
+    "stageLessonOrder": 1,
+    "topic": "Hôn Nhân",
+    "book": "I Phi-e-rơ",
+    "principleCode": "NT8",
+    "owner": "Khoa",
+    "unlockDate": "2027-04-05",
+    "unlockDateDisplay": "05/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-34-1pe-nt8",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 35,
+    "id": "lesson-35-1co-nt15",
+    "stage": 12,
+    "stageLessonOrder": 2,
+    "topic": "Hôn Nhân",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT15",
+    "owner": "Giao",
+    "unlockDate": "2027-04-08",
+    "unlockDateDisplay": "08/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-35-1co-nt15",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 36,
+    "id": "lesson-36-act-nt34",
+    "stage": 12,
+    "stageLessonOrder": 3,
+    "topic": "Hôn Nhân",
+    "book": "Công vụ",
+    "principleCode": "NT34",
+    "owner": "Quân",
+    "unlockDate": "2027-04-09",
+    "unlockDateDisplay": "09/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-36-act-nt34",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 37,
+    "id": "lesson-37-1th-nt8",
+    "stage": 13,
+    "stageLessonOrder": 1,
+    "topic": "Công Việc",
+    "book": "I Tê-sa-lô-ni-ca",
+    "principleCode": "NT8",
+    "owner": "Quân",
+    "unlockDate": "2027-04-12",
+    "unlockDateDisplay": "12/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-37-1th-nt8",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 38,
+    "id": "lesson-38-mat-nt16",
+    "stage": 13,
+    "stageLessonOrder": 2,
+    "topic": "Sự Ưu Tiên",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT16",
+    "owner": "Khoa",
+    "unlockDate": "2027-04-15",
+    "unlockDateDisplay": "15/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-38-mat-nt16",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 39,
+    "id": "lesson-39-php-nt7",
+    "stage": 13,
+    "stageLessonOrder": 3,
+    "topic": "Sự Sáng",
+    "book": "Phi-líp",
+    "principleCode": "NT7",
+    "owner": "Giao",
+    "unlockDate": "2027-04-16",
+    "unlockDateDisplay": "16/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-39-php-nt7",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 40,
+    "id": "lesson-40-mrk-nt17",
+    "stage": 14,
+    "stageLessonOrder": 1,
+    "topic": "Sự Vâng Phục",
+    "book": "Mác",
+    "principleCode": "NT17",
+    "owner": "Giao",
+    "unlockDate": "2027-04-19",
+    "unlockDateDisplay": "19/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-40-mrk-nt17",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 41,
+    "id": "lesson-41-1pe-nt3",
+    "stage": 14,
+    "stageLessonOrder": 2,
+    "topic": "Sự Vâng Phục",
+    "book": "I Phi-e-rơ",
+    "principleCode": "NT3",
+    "owner": "Quân",
+    "unlockDate": "2027-04-22",
+    "unlockDateDisplay": "22/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-41-1pe-nt3",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 42,
+    "id": "lesson-42-col-nt4",
+    "stage": 14,
+    "stageLessonOrder": 3,
+    "topic": "Sự Vâng Phục",
+    "book": "Cô-lô-se",
+    "principleCode": "NT4",
+    "owner": "Khoa",
+    "unlockDate": "2027-04-23",
+    "unlockDateDisplay": "23/04/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-42-col-nt4",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 43,
+    "id": "lesson-43-luk-nt22",
+    "stage": 15,
+    "stageLessonOrder": 1,
+    "topic": "Lời Cầu Nguyện",
+    "book": "Lu-ca",
+    "principleCode": "NT22",
+    "owner": "Khoa",
+    "unlockDate": "2027-05-03",
+    "unlockDateDisplay": "03/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-43-luk-nt22",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 44,
+    "id": "lesson-44-luk-nt39",
+    "stage": 15,
+    "stageLessonOrder": 2,
+    "topic": "Lời Cầu Nguyện",
+    "book": "Lu-ca",
+    "principleCode": "NT39",
+    "owner": "Giao",
+    "unlockDate": "2027-05-06",
+    "unlockDateDisplay": "06/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-44-luk-nt39",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 45,
+    "id": "lesson-45-luk-nt40",
+    "stage": 15,
+    "stageLessonOrder": 3,
+    "topic": "Lời Cầu Nguyện",
+    "book": "Lu-ca",
+    "principleCode": "NT40",
+    "owner": "Quân",
+    "unlockDate": "2027-05-07",
+    "unlockDateDisplay": "07/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-45-luk-nt40",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 46,
+    "id": "lesson-46-1jn-nt16",
+    "stage": 16,
+    "stageLessonOrder": 1,
+    "topic": "Lời Cầu Nguyện",
+    "book": "I Giăng",
+    "principleCode": "NT16",
+    "owner": "Quân",
+    "unlockDate": "2027-05-10",
+    "unlockDateDisplay": "10/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-46-1jn-nt16",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 47,
+    "id": "lesson-47-jhn-nt15",
+    "stage": 16,
+    "stageLessonOrder": 2,
+    "topic": "Gia Đình",
+    "book": "Giăng",
+    "principleCode": "NT15",
+    "owner": "Khoa",
+    "unlockDate": "2027-05-13",
+    "unlockDateDisplay": "13/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-47-jhn-nt15",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 48,
+    "id": "lesson-48-col-nt8",
+    "stage": 16,
+    "stageLessonOrder": 3,
+    "topic": "Gia Đình",
+    "book": "Cô-lô-se",
+    "principleCode": "NT8",
+    "owner": "Giao",
+    "unlockDate": "2027-05-14",
+    "unlockDateDisplay": "14/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-48-col-nt8",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 49,
+    "id": "lesson-49-mat-nt5",
+    "stage": 17,
+    "stageLessonOrder": 1,
+    "topic": "Sự Cám Dỗ",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT5",
+    "owner": "Giao",
+    "unlockDate": "2027-05-17",
+    "unlockDateDisplay": "17/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-49-mat-nt5",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 50,
+    "id": "lesson-50-mat-nt10",
+    "stage": 17,
+    "stageLessonOrder": 2,
+    "topic": "Sự Cám Dỗ",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT10",
+    "owner": "Quân",
+    "unlockDate": "2027-05-20",
+    "unlockDateDisplay": "20/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-50-mat-nt10",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 51,
+    "id": "lesson-51-1co-nt26",
+    "stage": 17,
+    "stageLessonOrder": 3,
+    "topic": "Yêu Thương & Phục Vụ",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT26",
+    "owner": "Khoa",
+    "unlockDate": "2027-05-21",
+    "unlockDateDisplay": "21/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-51-1co-nt26",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 52,
+    "id": "lesson-52-1co-nt27",
+    "stage": 18,
+    "stageLessonOrder": 1,
+    "topic": "Yêu Thương & Phục Vụ",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT27",
+    "owner": "Khoa",
+    "unlockDate": "2027-05-24",
+    "unlockDateDisplay": "24/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-52-1co-nt27",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 53,
+    "id": "lesson-53-2co-nt19",
+    "stage": 18,
+    "stageLessonOrder": 2,
+    "topic": "Yêu Thương & Phục Vụ",
+    "book": "II Cô-rinh-tô",
+    "principleCode": "NT19",
+    "owner": "Giao",
+    "unlockDate": "2027-05-27",
+    "unlockDateDisplay": "27/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-53-2co-nt19",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 54,
+    "id": "lesson-54-1pe-nt11",
+    "stage": 18,
+    "stageLessonOrder": 3,
+    "topic": "Yêu Thương & Phục Vụ",
+    "book": "I Phi-e-rơ",
+    "principleCode": "NT11",
+    "owner": "Quân",
+    "unlockDate": "2027-05-28",
+    "unlockDateDisplay": "28/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-54-1pe-nt11",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 55,
+    "id": "lesson-55-mat-nt13",
+    "stage": 19,
+    "stageLessonOrder": 1,
+    "topic": "Yêu Thương & Tha Thứ",
+    "book": "Ma-thi-ơ",
+    "principleCode": "NT13",
+    "owner": "Quân",
+    "unlockDate": "2027-05-31",
+    "unlockDateDisplay": "31/05/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-55-mat-nt13",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 56,
+    "id": "lesson-56-rom-nt24",
+    "stage": 19,
+    "stageLessonOrder": 2,
+    "topic": "Yêu Thương & Tha Thứ",
+    "book": "Rô-ma",
+    "principleCode": "NT24",
+    "owner": "Khoa",
+    "unlockDate": "2027-06-03",
+    "unlockDateDisplay": "03/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-56-rom-nt24",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 57,
+    "id": "lesson-57-1th-nt11",
+    "stage": 19,
+    "stageLessonOrder": 3,
+    "topic": "Yêu Thương & Tha Thứ",
+    "book": "I Tê-sa-lô-ni-ca",
+    "principleCode": "NT11",
+    "owner": "Giao",
+    "unlockDate": "2027-06-04",
+    "unlockDateDisplay": "04/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-57-1th-nt11",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 58,
+    "id": "lesson-58-1co-nt32",
+    "stage": 20,
+    "stageLessonOrder": 1,
+    "topic": "Sự Ban Cho",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT32",
+    "owner": "Giao",
+    "unlockDate": "2027-06-07",
+    "unlockDateDisplay": "07/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-58-1co-nt32",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 59,
+    "id": "lesson-59-2co-nt13",
+    "stage": 20,
+    "stageLessonOrder": 2,
+    "topic": "Sự Ban Cho",
+    "book": "II Cô-rinh-tô",
+    "principleCode": "NT13",
+    "owner": "Quân",
+    "unlockDate": "2027-06-10",
+    "unlockDateDisplay": "10/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-59-2co-nt13",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 60,
+    "id": "lesson-60-2co-nt16",
+    "stage": 20,
+    "stageLessonOrder": 3,
+    "topic": "Sự Ban Cho",
+    "book": "II Cô-rinh-tô",
+    "principleCode": "NT16",
+    "owner": "Khoa",
+    "unlockDate": "2027-06-11",
+    "unlockDateDisplay": "11/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-60-2co-nt16",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 61,
+    "id": "lesson-61-2ti-nt8",
+    "stage": 21,
+    "stageLessonOrder": 1,
+    "topic": "Lẽ Thật Từ Kinh Thánh",
+    "book": "II Ti-mô-thê",
+    "principleCode": "NT8",
+    "owner": "Khoa",
+    "unlockDate": "2027-06-14",
+    "unlockDateDisplay": "14/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-61-2ti-nt8",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 62,
+    "id": "lesson-62-col-nt6",
+    "stage": 21,
+    "stageLessonOrder": 2,
+    "topic": "Lẽ Thật Từ Kinh Thánh",
+    "book": "Cô-lô-se",
+    "principleCode": "NT6",
+    "owner": "Giao",
+    "unlockDate": "2027-06-17",
+    "unlockDateDisplay": "17/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-62-col-nt6",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 63,
+    "id": "lesson-63-1co-nt6",
+    "stage": 21,
+    "stageLessonOrder": 3,
+    "topic": "Lẽ Thật Từ Kinh Thánh",
+    "book": "I Cô-rinh-tô",
+    "principleCode": "NT6",
+    "owner": "Quân",
+    "unlockDate": "2027-06-18",
+    "unlockDateDisplay": "18/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-63-1co-nt6",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 64,
+    "id": "lesson-64-1pe-nt4",
+    "stage": 22,
+    "stageLessonOrder": 1,
+    "topic": "Lẽ Thật Từ Kinh Thánh",
+    "book": "I Phi-e-rơ",
+    "principleCode": "NT4",
+    "owner": "Quân",
+    "unlockDate": "2027-06-21",
+    "unlockDateDisplay": "21/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-64-1pe-nt4",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 65,
+    "id": "lesson-65-jas-nt5",
+    "stage": 22,
+    "stageLessonOrder": 2,
+    "topic": "Lẽ Thật Từ Kinh Thánh",
+    "book": "Gia-cơ",
+    "principleCode": "NT5",
+    "owner": "Khoa",
+    "unlockDate": "2027-06-24",
+    "unlockDateDisplay": "24/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-65-jas-nt5",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 66,
+    "id": "lesson-66-1ti-nt15",
+    "stage": 22,
+    "stageLessonOrder": 3,
+    "topic": "Kỷ Luật Thuộc Linh",
+    "book": "I Ti-mô-thê",
+    "principleCode": "NT15",
+    "owner": "Giao",
+    "unlockDate": "2027-06-25",
+    "unlockDateDisplay": "25/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-66-1ti-nt15",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 67,
+    "id": "lesson-67-heb-nt20",
+    "stage": 23,
+    "stageLessonOrder": 1,
+    "topic": "Lòng Thương Xót",
+    "book": "Hê-bơ-rơ",
+    "principleCode": "NT20",
+    "owner": "Giao",
+    "unlockDate": "2027-06-28",
+    "unlockDateDisplay": "28/06/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-67-heb-nt20",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 68,
+    "id": "lesson-68-luk-nt35",
+    "stage": 23,
+    "stageLessonOrder": 2,
+    "topic": "Lòng Thương Xót",
+    "book": "Lu-ca",
+    "principleCode": "NT35",
+    "owner": "Quân",
+    "unlockDate": "2027-07-01",
+    "unlockDateDisplay": "01/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-68-luk-nt35",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 69,
+    "id": "lesson-69-rom-nt17",
+    "stage": 23,
+    "stageLessonOrder": 3,
+    "topic": "Lòng Thương Xót",
+    "book": "Rô-ma",
+    "principleCode": "NT17",
+    "owner": "Khoa",
+    "unlockDate": "2027-07-02",
+    "unlockDateDisplay": "02/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-69-rom-nt17",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 70,
+    "id": "lesson-70-rom-nt15",
+    "stage": 24,
+    "stageLessonOrder": 1,
+    "topic": "Cầu Thay & Tỉnh Thức",
+    "book": "Rô-ma",
+    "principleCode": "NT15",
+    "owner": "Khoa",
+    "unlockDate": "2027-07-05",
+    "unlockDateDisplay": "05/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-70-rom-nt15",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 71,
+    "id": "lesson-71-rom-nt3",
+    "stage": 24,
+    "stageLessonOrder": 2,
+    "topic": "Cầu Thay & Tỉnh Thức",
+    "book": "Rô-ma",
+    "principleCode": "NT3",
+    "owner": "Giao",
+    "unlockDate": "2027-07-08",
+    "unlockDateDisplay": "08/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-71-rom-nt3",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 72,
+    "id": "lesson-72-luk-nt2",
+    "stage": 24,
+    "stageLessonOrder": 3,
+    "topic": "Cầu Thay & Tỉnh Thức",
+    "book": "Lu-ca",
+    "principleCode": "NT2",
+    "owner": "Quân",
+    "unlockDate": "2027-07-09",
+    "unlockDateDisplay": "09/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-72-luk-nt2",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 73,
+    "id": "lesson-73-luk-nt10",
+    "stage": 25,
+    "stageLessonOrder": 1,
+    "topic": "Trận Chiến Thuộc Linh",
+    "book": "Lu-ca",
+    "principleCode": "NT10",
+    "owner": "Quân",
+    "unlockDate": "2027-07-12",
+    "unlockDateDisplay": "12/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-73-luk-nt10",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 74,
+    "id": "lesson-74-2co-nt18",
+    "stage": 25,
+    "stageLessonOrder": 2,
+    "topic": "Trận Chiến Thuộc Linh",
+    "book": "II Cô-rinh-tô",
+    "principleCode": "NT18",
+    "owner": "Khoa",
+    "unlockDate": "2027-07-15",
+    "unlockDateDisplay": "15/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-74-2co-nt18",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 75,
+    "id": "lesson-75-eph-nt15",
+    "stage": 25,
+    "stageLessonOrder": 3,
+    "topic": "Trận Chiến Thuộc Linh",
+    "book": "Ê-phê-sô",
+    "principleCode": "NT15",
+    "owner": "Giao",
+    "unlockDate": "2027-07-16",
+    "unlockDateDisplay": "16/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-75-eph-nt15",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 76,
+    "id": "lesson-76-2ti-nt9",
+    "stage": 26,
+    "stageLessonOrder": 1,
+    "topic": "Tôi Tớ Của Chúa",
+    "book": "II Ti-mô-thê",
+    "principleCode": "NT9",
+    "owner": "Giao",
+    "unlockDate": "2027-07-19",
+    "unlockDateDisplay": "19/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-76-2ti-nt9",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 77,
+    "id": "lesson-77-jhn-nt40",
+    "stage": 26,
+    "stageLessonOrder": 2,
+    "topic": "Tôi Tớ Của Chúa",
+    "book": "Giăng",
+    "principleCode": "NT40",
+    "owner": "Quân",
+    "unlockDate": "2027-07-22",
+    "unlockDateDisplay": "22/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-77-jhn-nt40",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  },
+  {
+    "index": 78,
+    "id": "lesson-78-tit-nt6",
+    "stage": 26,
+    "stageLessonOrder": 3,
+    "topic": "Tôi Tớ Của Chúa",
+    "book": "Tít",
+    "principleCode": "NT6",
+    "owner": "Khoa",
+    "unlockDate": "2027-07-23",
+    "unlockDateDisplay": "23/07/2027",
+    "chapterId": null,
+    "passageRef": null,
+    "videoId": "vid-78-tit-nt6",
+    "youtubeId": null,
+    "youtubeUrl": null,
+    "vttPath": null,
+    "status": "draft",
+    "studyQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "multi",
+        "tag": "Quan sát · Cấu trúc"
+      },
+      {
+        "order": 2,
+        "kind": "cloze",
+        "tag": "Quan sát · Neo câu gốc"
+      },
+      {
+        "order": 3,
+        "kind": "reflection",
+        "tag": "Quan sát · Đặt câu hỏi"
+      }
+    ],
+    "videoQuestionSlots": [
+      {
+        "order": 1,
+        "kind": "choice",
+        "tag": "Giải nghĩa · Soi bối cảnh"
+      },
+      {
+        "order": 2,
+        "kind": "reflection",
+        "tag": "Áp dụng · Đời sống"
+      }
+    ]
+  }
+];
+
+export const REWIND_CHECKPOINTS: RewindCheckpointTemplate[] = 
+[
+  {
+    "stage": 1,
+    "id": "rewind-stage-01",
+    "title": "Nhìn lại · Chặng 1",
+    "afterLessonIndex": 3,
+    "lessonIds": [
+      "lesson-dia-vi-moi",
+      "lesson-giao-uoc-moi",
+      "lesson-song-doi-moi"
+    ],
+    "topics": [
+      "Địa Vị Mới",
+      "Giao Ước Mới",
+      "Sống Đổi Mới"
+    ],
+    "unlockDate": "2027-01-08",
+    "unlockDateDisplay": "08/01/2027",
+    "status": "ready"
+  },
+  {
+    "stage": 2,
+    "id": "rewind-stage-02",
+    "title": "Nhìn lại · Chặng 2",
+    "afterLessonIndex": 6,
+    "lessonIds": [
+      "lesson-04-luk-nt49",
+      "lesson-05-act-nt23",
+      "lesson-06-jhn-nt2"
+    ],
+    "topics": [
+      "Đức Chúa Trời Toàn Trị",
+      "Đức Chúa Trời Toàn Trị",
+      "Đức Chúa Trời Toàn Trị"
+    ],
+    "unlockDate": "2027-01-15",
+    "unlockDateDisplay": "15/01/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 3,
+    "id": "rewind-stage-03",
+    "title": "Nhìn lại · Chặng 3",
+    "afterLessonIndex": 9,
+    "lessonIds": [
+      "lesson-07-jhn-nt6",
+      "lesson-08-jhn-nt22",
+      "lesson-09-rom-nt16"
+    ],
+    "topics": [
+      "Sự Tái Sinh",
+      "Sự An Ninh",
+      "Sự An Ninh"
+    ],
+    "unlockDate": "2027-01-22",
+    "unlockDateDisplay": "22/01/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 4,
+    "id": "rewind-stage-04",
+    "title": "Nhìn lại · Chặng 4",
+    "afterLessonIndex": 12,
+    "lessonIds": [
+      "lesson-10-mat-nt20",
+      "lesson-11-mat-nt42",
+      "lesson-12-2co-nt7"
+    ],
+    "topics": [
+      "Đức Tin Sống",
+      "Đức Tin Sống",
+      "Sự Bền Đổ"
+    ],
+    "unlockDate": "2027-01-29",
+    "unlockDateDisplay": "29/01/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 5,
+    "id": "rewind-stage-05",
+    "title": "Nhìn lại · Chặng 5",
+    "afterLessonIndex": 15,
+    "lessonIds": [
+      "lesson-13-luk-nt30",
+      "lesson-14-mrk-nt4",
+      "lesson-15-eph-nt10"
+    ],
+    "topics": [
+      "Sự Ăn Năn",
+      "Sự Biến Đổi",
+      "Bước Đi Cách Xứng Đáng"
+    ],
+    "unlockDate": "2027-02-19",
+    "unlockDateDisplay": "19/02/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 6,
+    "id": "rewind-stage-06",
+    "title": "Nhìn lại · Chặng 6",
+    "afterLessonIndex": 18,
+    "lessonIds": [
+      "lesson-16-eph-nt11",
+      "lesson-17-eph-nt12",
+      "lesson-18-eph-nt13"
+    ],
+    "topics": [
+      "Bước Đi Cách Xứng Đáng",
+      "Bước Đi Cách Xứng Đáng",
+      "Bước Đi Cách Xứng Đáng"
+    ],
+    "unlockDate": "2027-02-26",
+    "unlockDateDisplay": "26/02/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 7,
+    "id": "rewind-stage-07",
+    "title": "Nhìn lại · Chặng 7",
+    "afterLessonIndex": 21,
+    "lessonIds": [
+      "lesson-19-rom-nt9",
+      "lesson-20-rom-nt18",
+      "lesson-21-rom-nt19"
+    ],
+    "topics": [
+      "Ân Điển",
+      "Ân Điển",
+      "Ân Điển"
+    ],
+    "unlockDate": "2027-03-05",
+    "unlockDateDisplay": "05/03/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 8,
+    "id": "rewind-stage-08",
+    "title": "Nhìn lại · Chặng 8",
+    "afterLessonIndex": 24,
+    "lessonIds": [
+      "lesson-22-1co-nt1",
+      "lesson-23-1co-nt4",
+      "lesson-24-eph-nt8"
+    ],
+    "topics": [
+      "Ân Điển",
+      "Sự Đáp Ứng",
+      "Sự Đáp Ứng"
+    ],
+    "unlockDate": "2027-03-12",
+    "unlockDateDisplay": "12/03/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 9,
+    "id": "rewind-stage-09",
+    "title": "Nhìn lại · Chặng 9",
+    "afterLessonIndex": 27,
+    "lessonIds": [
+      "lesson-25-act-nt13",
+      "lesson-26-mat-nt12",
+      "lesson-27-luk-nt17"
+    ],
+    "topics": [
+      "Sự Bắt Bớ",
+      "Yêu Như Chúa Yêu",
+      "Sự Thương Xót"
+    ],
+    "unlockDate": "2027-03-19",
+    "unlockDateDisplay": "19/03/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 10,
+    "id": "rewind-stage-10",
+    "title": "Nhìn lại · Chặng 10",
+    "afterLessonIndex": 30,
+    "lessonIds": [
+      "lesson-28-jas-nt10",
+      "lesson-29-mat-nt14",
+      "lesson-30-mrk-nt15"
+    ],
+    "topics": [
+      "Sự Khiêm Nhường",
+      "Động Cơ Thuần Khiết",
+      "Động Cơ Thuần Khiết"
+    ],
+    "unlockDate": "2027-03-26",
+    "unlockDateDisplay": "26/03/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 11,
+    "id": "rewind-stage-11",
+    "title": "Nhìn lại · Chặng 11",
+    "afterLessonIndex": 33,
+    "lessonIds": [
+      "lesson-31-luk-nt21",
+      "lesson-32-luk-nt29",
+      "lesson-33-act-nt1"
+    ],
+    "topics": [
+      "Sự Quân Bình",
+      "Sự Quân Bình",
+      "Sự Quân Bình"
+    ],
+    "unlockDate": "2027-04-02",
+    "unlockDateDisplay": "02/04/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 12,
+    "id": "rewind-stage-12",
+    "title": "Nhìn lại · Chặng 12",
+    "afterLessonIndex": 36,
+    "lessonIds": [
+      "lesson-34-1pe-nt8",
+      "lesson-35-1co-nt15",
+      "lesson-36-act-nt34"
+    ],
+    "topics": [
+      "Hôn Nhân",
+      "Hôn Nhân",
+      "Hôn Nhân"
+    ],
+    "unlockDate": "2027-04-09",
+    "unlockDateDisplay": "09/04/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 13,
+    "id": "rewind-stage-13",
+    "title": "Nhìn lại · Chặng 13",
+    "afterLessonIndex": 39,
+    "lessonIds": [
+      "lesson-37-1th-nt8",
+      "lesson-38-mat-nt16",
+      "lesson-39-php-nt7"
+    ],
+    "topics": [
+      "Công Việc",
+      "Sự Ưu Tiên",
+      "Sự Sáng"
+    ],
+    "unlockDate": "2027-04-16",
+    "unlockDateDisplay": "16/04/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 14,
+    "id": "rewind-stage-14",
+    "title": "Nhìn lại · Chặng 14",
+    "afterLessonIndex": 42,
+    "lessonIds": [
+      "lesson-40-mrk-nt17",
+      "lesson-41-1pe-nt3",
+      "lesson-42-col-nt4"
+    ],
+    "topics": [
+      "Sự Vâng Phục",
+      "Sự Vâng Phục",
+      "Sự Vâng Phục"
+    ],
+    "unlockDate": "2027-04-23",
+    "unlockDateDisplay": "23/04/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 15,
+    "id": "rewind-stage-15",
+    "title": "Nhìn lại · Chặng 15",
+    "afterLessonIndex": 45,
+    "lessonIds": [
+      "lesson-43-luk-nt22",
+      "lesson-44-luk-nt39",
+      "lesson-45-luk-nt40"
+    ],
+    "topics": [
+      "Lời Cầu Nguyện",
+      "Lời Cầu Nguyện",
+      "Lời Cầu Nguyện"
+    ],
+    "unlockDate": "2027-05-07",
+    "unlockDateDisplay": "07/05/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 16,
+    "id": "rewind-stage-16",
+    "title": "Nhìn lại · Chặng 16",
+    "afterLessonIndex": 48,
+    "lessonIds": [
+      "lesson-46-1jn-nt16",
+      "lesson-47-jhn-nt15",
+      "lesson-48-col-nt8"
+    ],
+    "topics": [
+      "Lời Cầu Nguyện",
+      "Gia Đình",
+      "Gia Đình"
+    ],
+    "unlockDate": "2027-05-14",
+    "unlockDateDisplay": "14/05/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 17,
+    "id": "rewind-stage-17",
+    "title": "Nhìn lại · Chặng 17",
+    "afterLessonIndex": 51,
+    "lessonIds": [
+      "lesson-49-mat-nt5",
+      "lesson-50-mat-nt10",
+      "lesson-51-1co-nt26"
+    ],
+    "topics": [
+      "Sự Cám Dỗ",
+      "Sự Cám Dỗ",
+      "Yêu Thương & Phục Vụ"
+    ],
+    "unlockDate": "2027-05-21",
+    "unlockDateDisplay": "21/05/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 18,
+    "id": "rewind-stage-18",
+    "title": "Nhìn lại · Chặng 18",
+    "afterLessonIndex": 54,
+    "lessonIds": [
+      "lesson-52-1co-nt27",
+      "lesson-53-2co-nt19",
+      "lesson-54-1pe-nt11"
+    ],
+    "topics": [
+      "Yêu Thương & Phục Vụ",
+      "Yêu Thương & Phục Vụ",
+      "Yêu Thương & Phục Vụ"
+    ],
+    "unlockDate": "2027-05-28",
+    "unlockDateDisplay": "28/05/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 19,
+    "id": "rewind-stage-19",
+    "title": "Nhìn lại · Chặng 19",
+    "afterLessonIndex": 57,
+    "lessonIds": [
+      "lesson-55-mat-nt13",
+      "lesson-56-rom-nt24",
+      "lesson-57-1th-nt11"
+    ],
+    "topics": [
+      "Yêu Thương & Tha Thứ",
+      "Yêu Thương & Tha Thứ",
+      "Yêu Thương & Tha Thứ"
+    ],
+    "unlockDate": "2027-06-04",
+    "unlockDateDisplay": "04/06/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 20,
+    "id": "rewind-stage-20",
+    "title": "Nhìn lại · Chặng 20",
+    "afterLessonIndex": 60,
+    "lessonIds": [
+      "lesson-58-1co-nt32",
+      "lesson-59-2co-nt13",
+      "lesson-60-2co-nt16"
+    ],
+    "topics": [
+      "Sự Ban Cho",
+      "Sự Ban Cho",
+      "Sự Ban Cho"
+    ],
+    "unlockDate": "2027-06-11",
+    "unlockDateDisplay": "11/06/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 21,
+    "id": "rewind-stage-21",
+    "title": "Nhìn lại · Chặng 21",
+    "afterLessonIndex": 63,
+    "lessonIds": [
+      "lesson-61-2ti-nt8",
+      "lesson-62-col-nt6",
+      "lesson-63-1co-nt6"
+    ],
+    "topics": [
+      "Lẽ Thật Từ Kinh Thánh",
+      "Lẽ Thật Từ Kinh Thánh",
+      "Lẽ Thật Từ Kinh Thánh"
+    ],
+    "unlockDate": "2027-06-18",
+    "unlockDateDisplay": "18/06/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 22,
+    "id": "rewind-stage-22",
+    "title": "Nhìn lại · Chặng 22",
+    "afterLessonIndex": 66,
+    "lessonIds": [
+      "lesson-64-1pe-nt4",
+      "lesson-65-jas-nt5",
+      "lesson-66-1ti-nt15"
+    ],
+    "topics": [
+      "Lẽ Thật Từ Kinh Thánh",
+      "Lẽ Thật Từ Kinh Thánh",
+      "Kỷ Luật Thuộc Linh"
+    ],
+    "unlockDate": "2027-06-25",
+    "unlockDateDisplay": "25/06/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 23,
+    "id": "rewind-stage-23",
+    "title": "Nhìn lại · Chặng 23",
+    "afterLessonIndex": 69,
+    "lessonIds": [
+      "lesson-67-heb-nt20",
+      "lesson-68-luk-nt35",
+      "lesson-69-rom-nt17"
+    ],
+    "topics": [
+      "Lòng Thương Xót",
+      "Lòng Thương Xót",
+      "Lòng Thương Xót"
+    ],
+    "unlockDate": "2027-07-02",
+    "unlockDateDisplay": "02/07/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 24,
+    "id": "rewind-stage-24",
+    "title": "Nhìn lại · Chặng 24",
+    "afterLessonIndex": 72,
+    "lessonIds": [
+      "lesson-70-rom-nt15",
+      "lesson-71-rom-nt3",
+      "lesson-72-luk-nt2"
+    ],
+    "topics": [
+      "Cầu Thay & Tỉnh Thức",
+      "Cầu Thay & Tỉnh Thức",
+      "Cầu Thay & Tỉnh Thức"
+    ],
+    "unlockDate": "2027-07-09",
+    "unlockDateDisplay": "09/07/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 25,
+    "id": "rewind-stage-25",
+    "title": "Nhìn lại · Chặng 25",
+    "afterLessonIndex": 75,
+    "lessonIds": [
+      "lesson-73-luk-nt10",
+      "lesson-74-2co-nt18",
+      "lesson-75-eph-nt15"
+    ],
+    "topics": [
+      "Trận Chiến Thuộc Linh",
+      "Trận Chiến Thuộc Linh",
+      "Trận Chiến Thuộc Linh"
+    ],
+    "unlockDate": "2027-07-16",
+    "unlockDateDisplay": "16/07/2027",
+    "status": "draft"
+  },
+  {
+    "stage": 26,
+    "id": "rewind-stage-26",
+    "title": "Nhìn lại · Chặng 26",
+    "afterLessonIndex": 78,
+    "lessonIds": [
+      "lesson-76-2ti-nt9",
+      "lesson-77-jhn-nt40",
+      "lesson-78-tit-nt6"
+    ],
+    "topics": [
+      "Tôi Tớ Của Chúa",
+      "Tôi Tớ Của Chúa",
+      "Tôi Tớ Của Chúa"
+    ],
+    "unlockDate": "2027-07-23",
+    "unlockDateDisplay": "23/07/2027",
+    "status": "draft"
+  }
+];
+
+/** Kiểm tra ngày hiện tại đã đến ngày mở khóa bài học chưa (so sánh YYYY-MM-DD). */
+export function isLessonDateUnlocked(unlockDate: string, now: Date = new Date()): boolean {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}` >= unlockDate;
+}
+
+/** Thống kê số bài theo người phụ trách và trạng thái sẵn sàng. */
+export function getCurriculumSummary() {
+  const byOwner: Record<CurriculumOwner, number> = { Quân: 0, Khoa: 0, Giao: 0 };
+  let ready = 0;
+  for (const lesson of CURRICULUM_LESSONS) {
+    byOwner[lesson.owner] += 1;
+    if (lesson.status === 'ready') ready += 1;
+  }
+  return {
+    total: CURRICULUM_LESSONS.length,
+    stages: REWIND_CHECKPOINTS.length,
+    ready,
+    draft: CURRICULUM_LESSONS.length - ready,
+    byOwner,
+  };
+}
