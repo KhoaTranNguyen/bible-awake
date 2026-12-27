@@ -1,0 +1,22 @@
+{
+  "updatedAt": "2026-12-27T13:57:33.892Z",
+  "videos": {
+    "9RU98lyPmSQ": {
+      "youtubeId": "9RU98lyPmSQ",
+      "youtubeUrl": "https://youtu.be/9RU98lyPmSQ",
+      "title": "Rô-ma - Nguyên Tắc 10: ĐỜI SỐNG MỚI CỦA CHÚNG TA TRONG ĐẤNG CHRIST",
+      "channel": "Life Essentials in Vietnamese",
+      "durationSec": 933,
+      "uploadDate": "20250923",
+      "thumbnailUrl": "https://i.ytimg.com/vi_webp/9RU98lyPmSQ/maxresdefault.webp",
+      "hasManualViSub": true,
+      "hasAutoViSub": true,
+      "subtitleSource": "manual",
+      "vttUrl": "/data/subtitles/9RU98lyPmSQ.vi.vtt",
+      "vttPath": "/mnt/DATA/VSCode/BibleStudyWebsite/public/data/subtitles/9RU98lyPmSQ.vi.vtt",
+      "vttBytes": 27022,
+      "storedBy": "local-public",
+      "resolvedAt": "2026-12-27T13:57:33.891Z"
+    }
+  }
+}

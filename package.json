@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "video:resolve": "node scripts/sync-youtube.mjs resolve",
+    "video:scan": "node scripts/sync-youtube.mjs scan"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.5",
