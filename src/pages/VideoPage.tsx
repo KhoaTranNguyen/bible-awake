@@ -4,9 +4,10 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Lock, Pause, Play, Plus, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
-import { ROADMAP_LESSONS, VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
+import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
+import { ROADMAP_LESSONS, STUDY_QUESTIONS, VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
-import { getLessonProgress, getUnlockedVideos } from '../lib/progress';
+import { getLessonProgress, getUnlockedVideos, isQuestionAnswered } from '../lib/progress';
 import {
   extractYouTubeId,
   formatTimestamp,
@@ -59,6 +60,7 @@ export function VideoPage() {
     markVideoCompleted,
     videoAnswers,
     updateVideoAnswerText,
+    setVideoAnswerOptions,
     activeVideoQuestionId,
     setActiveVideoQuestionId,
     setActiveChapterId,
@@ -91,6 +93,8 @@ export function VideoPage() {
       {
         id: `vq-custom-${video.id}-1`,
         videoId: video.id,
+        kind: 'reflection' as const,
+        tag: 'Liên kết · Đời sống',
         refLabel: 'Video · 1',
         prompt: 'Điều gì ấn tượng nhất với bạn trong video bài học này?',
       },
@@ -102,9 +106,21 @@ export function VideoPage() {
     videoQuestions.findIndex((q) => q.id === activeVideoQuestionId),
   );
   const activeQuestion = videoQuestions[activeQIdx] ?? videoQuestions[0];
-  const doneCount = videoQuestions.filter(
-    (q) => (videoAnswers[q.id] ?? '').trim().length > 0,
+  const doneCount = videoQuestions.filter((q) =>
+    isQuestionAnswered(q, videoAnswers[q.id]),
   ).length;
+
+  // Bridge note pulling the user's Observation question & citation from /study
+  const observationQuestion = useMemo(
+    () =>
+      STUDY_QUESTIONS.find(
+        (q) => q.chapterId === video.chapterId && q.kind === 'reflection',
+      ),
+    [video.chapterId],
+  );
+  const observationAnswer = observationQuestion
+    ? answers[observationQuestion.id]
+    : undefined;
 
   const [loadedCues, setLoadedCues] = useState<SubtitleCue[] | null>(null);
 
@@ -358,16 +374,15 @@ export function VideoPage() {
     100,
     (currentTime / Math.max(1, enrichedCues[enrichedCues.length - 1]?.end ?? 60)) * 100,
   );
-  const currentAns = videoAnswers[activeQuestion.id] ?? '';
-  const isCardAnswered = currentAns.trim().length > 0;
+  const currentVideoAnswer = videoAnswers[activeQuestion.id];
 
-  // LEFT PANE: Tactile Stacked Flashcard Deck (matching /study)
+  // RIGHT PANE: Tactile Stacked Flashcard Deck (matching /study)
   const flashcardPane = (
     <div
       className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-8 sm:py-10 flex flex-col justify-center"
       style={{ backgroundColor: 'var(--bg-panel)' }}
     >
-      <div className="w-full max-w-[450px] mx-auto space-y-5">
+      <div className="w-full max-w-[460px] mx-auto space-y-5">
         {/* Progress Header */}
         <div className="flex items-center justify-between gap-3">
           <span
@@ -379,7 +394,7 @@ export function VideoPage() {
 
           <div className="flex items-center gap-1.5 flex-1 max-w-[120px]">
             {videoQuestions.map((q, idx) => {
-              const answered = (videoAnswers[q.id] ?? '').trim().length > 0;
+              const answered = isQuestionAnswered(q, videoAnswers[q.id]);
               const isCurrent = idx === activeQIdx;
               return (
                 <button
@@ -436,71 +451,27 @@ export function VideoPage() {
             }}
           />
 
-          <article
-            key={activeQuestion.id}
-            className="relative rounded-3xl border-[1.5px] p-6 sm:p-7 space-y-5"
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              borderColor: 'var(--border-subtle)',
-              boxShadow: '0 4px 0 var(--border-subtle), 0 14px 32px rgba(31,30,26,0.05)',
+          <InteractiveQuestionCard
+            question={activeQuestion}
+            answer={currentVideoAnswer}
+            savedState={savedState}
+            bridgeNote={
+              activeQIdx === 0 && observationAnswer
+                ? {
+                    promptLabel: 'Từ bước Quan sát (/study)',
+                    text: observationAnswer.text,
+                    citations: observationAnswer.citations,
+                  }
+                : undefined
+            }
+            onTextChange={(nextText) => handleAnswerChange(activeQuestion.id, nextText)}
+            onOptionsChange={(ids) => {
+              setVideoAnswerOptions(activeQuestion.id, ids);
+              setSavedState('saving');
+              if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+              saveTimerRef.current = window.setTimeout(() => setSavedState('saved'), 420);
             }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className="font-mono-ref text-[11px] font-medium px-2.5 py-1 rounded-full"
-                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-              >
-                {activeQuestion.refLabel}
-              </span>
-              <span
-                className="w-6 h-6 rounded-full flex items-center justify-center border transition-colors"
-                style={{
-                  backgroundColor: isCardAnswered ? 'var(--sage-soft)' : 'transparent',
-                  borderColor: isCardAnswered ? 'var(--sage)' : 'var(--border-subtle)',
-                  color: isCardAnswered ? 'var(--sage)' : 'var(--text-subtle)',
-                }}
-              >
-                <Check size={13} strokeWidth={2.5} />
-              </span>
-            </div>
-
-            <h2
-              className="font-serif-bible text-[20px] sm:text-[21px] leading-[1.45] font-semibold"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {activeQuestion.prompt}
-            </h2>
-
-            <div
-              className="rounded-2xl border p-3.5 space-y-2"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              <textarea
-                value={currentAns}
-                onChange={(e) => handleAnswerChange(activeQuestion.id, e.target.value)}
-                rows={4}
-                placeholder="Ghi lại điều Chúa nhắc nhở bạn qua video..."
-                className="w-full resize-none bg-transparent outline-none text-[14.5px] leading-[1.68] placeholder:italic"
-                style={{ color: 'var(--text-primary)' }}
-              />
-              <div
-                className="flex items-center justify-between gap-2 pt-1.5 border-t text-[11.5px]"
-                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-subtle)' }}
-              >
-                <span>{video.reference}</span>
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <span
-                    className="w-1.5 h-1.5 rounded-full"
-                    style={{ backgroundColor: savedState === 'saving' ? 'var(--accent)' : 'var(--sage)' }}
-                  />
-                  {savedState === 'saving' ? 'Đang lưu' : 'Đã lưu'}
-                </span>
-              </div>
-            </div>
-          </article>
+          />
         </div>
 
         {/* Deck Navigation */}

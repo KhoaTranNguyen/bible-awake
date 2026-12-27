@@ -29,6 +29,10 @@ function generateInitialActivity(): ActivityDay[] {
   });
 }
 
+function emptyAnswer(): StudyAnswer {
+  return { text: '', citations: [], selectedOptionIds: [], clozeFilled: [], updatedAt: Date.now() };
+}
+
 interface AppState {
   theme: ThemeMode;
   translation: TranslationMode;
@@ -37,9 +41,9 @@ interface AppState {
   activeQuestionId: string;
   activeLessonId: string;
   completedVideoIds: string[];
-  highlights: Record<string, boolean>; // key: `${chapterId}:${verse}`
+  highlights: Record<string, boolean>;
   answers: Record<string, StudyAnswer>;
-  videoAnswers: Record<string, string>;
+  videoAnswers: Record<string, StudyAnswer>;
   activeVideoQuestionId: string;
   profile: UserProfile;
   activity: ActivityDay[];
@@ -56,9 +60,12 @@ interface AppState {
   markVideoCompleted: (videoId: string) => void;
   toggleHighlight: (chapterId: string, verse: number) => void;
   updateAnswerText: (questionId: string, text: string) => void;
+  setAnswerOptions: (questionId: string, optionIds: string[]) => void;
+  setAnswerCloze: (questionId: string, filled: (string | null)[]) => void;
   addCitation: (questionId: string, citation: VerseCitation) => void;
   removeCitation: (questionId: string, citationId: string) => void;
   updateVideoAnswerText: (questionId: string, text: string) => void;
+  setVideoAnswerOptions: (questionId: string, optionIds: string[]) => void;
   setActiveVideoQuestionId: (id: string) => void;
   updateProfile: (partial: Partial<UserProfile>) => void;
   cycleOutfit: () => void;
@@ -73,14 +80,12 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       theme: 'light',
       translation: 'parallel',
-      subtitleMode: 'bilingual',
+      subtitleMode: 'vi',
       activeChapterId: 'rom-10',
       activeQuestionId: 'q-rom10-1',
       activeLessonId: 'lesson-dia-vi-moi',
       completedVideoIds: [],
-      highlights: {
-        'rom-10:9': true,
-      },
+      highlights: { 'rom-10:9': true },
       answers: {},
       videoAnswers: {},
       activeVideoQuestionId: 'vq-rom10-1',
@@ -124,15 +129,37 @@ export const useAppStore = create<AppState>()(
           answers: {
             ...s.answers,
             [questionId]: {
+              ...(s.answers[questionId] ?? emptyAnswer()),
               text,
-              citations: s.answers[questionId]?.citations ?? [],
+              updatedAt: Date.now(),
+            },
+          },
+        })),
+      setAnswerOptions: (questionId, selectedOptionIds) =>
+        set((s) => ({
+          answers: {
+            ...s.answers,
+            [questionId]: {
+              ...(s.answers[questionId] ?? emptyAnswer()),
+              selectedOptionIds,
+              updatedAt: Date.now(),
+            },
+          },
+        })),
+      setAnswerCloze: (questionId, clozeFilled) =>
+        set((s) => ({
+          answers: {
+            ...s.answers,
+            [questionId]: {
+              ...(s.answers[questionId] ?? emptyAnswer()),
+              clozeFilled,
               updatedAt: Date.now(),
             },
           },
         })),
       addCitation: (questionId, citation) =>
         set((s) => {
-          const prev = s.answers[questionId] ?? { text: '', citations: [], updatedAt: Date.now() };
+          const prev = s.answers[questionId] ?? emptyAnswer();
           const already = prev.citations.some(
             (c) => c.chapterId === citation.chapterId && c.verse === citation.verse,
           );
@@ -167,7 +194,22 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           videoAnswers: {
             ...s.videoAnswers,
-            [questionId]: text,
+            [questionId]: {
+              ...(s.videoAnswers[questionId] ?? emptyAnswer()),
+              text,
+              updatedAt: Date.now(),
+            },
+          },
+        })),
+      setVideoAnswerOptions: (questionId, selectedOptionIds) =>
+        set((s) => ({
+          videoAnswers: {
+            ...s.videoAnswers,
+            [questionId]: {
+              ...(s.videoAnswers[questionId] ?? emptyAnswer()),
+              selectedOptionIds,
+              updatedAt: Date.now(),
+            },
           },
         })),
       setActiveVideoQuestionId: (activeVideoQuestionId) => set({ activeVideoQuestionId }),
@@ -185,6 +227,6 @@ export const useAppStore = create<AppState>()(
         })),
       setActiveVideoId: (activeVideoId) => set({ activeVideoId }),
     }),
-    { name: 'bible-study-app-v2' },
+    { name: 'bible-study-app-v3' },
   ),
 );

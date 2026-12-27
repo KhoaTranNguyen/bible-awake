@@ -4,6 +4,14 @@ export type SubtitleMode = 'vi' | 'en' | 'bilingual';
 
 export type OutfitId = 'sage' | 'bronze' | 'indigo' | 'linen';
 
+export type QuestionKind = 'choice' | 'multi' | 'cloze' | 'reflection';
+
+export interface QuestionOption {
+  id: string;
+  label: string;
+  isCorrect?: boolean;
+}
+
 export interface BibleVerse {
   verse: number;
   vi: string;
@@ -27,25 +35,35 @@ export interface VerseCitation {
   text: string;
 }
 
-export interface StudyQuestion {
+export interface BaseQuestion {
   id: string;
-  chapterId: string;
-  refLabel: string; // e.g. '10:9–10'
-  linkedVerses: number[];
+  kind: QuestionKind;
+  tag: string; // e.g. 'Quan sát · Tương phản'
+  refLabel: string;
   prompt: string;
+  placeholder?: string;
+  options?: QuestionOption[];
+  insight?: string;
+  clozeTemplate?: string; // Uses {{0}}, {{1}} placeholders
+  clozeBlanks?: string[];
+  clozeBank?: string[];
 }
 
-export interface VideoQuestion {
-  id: string;
+export interface StudyQuestion extends BaseQuestion {
+  chapterId: string;
+  linkedVerses: number[];
+}
+
+export interface VideoQuestion extends BaseQuestion {
   videoId: string;
-  refLabel: string; // e.g. 'Video · 1'
   timestampSec?: number;
-  prompt: string;
 }
 
 export interface StudyAnswer {
   text: string;
   citations: VerseCitation[];
+  selectedOptionIds?: string[];
+  clozeFilled?: (string | null)[];
   updatedAt: number;
 }
 

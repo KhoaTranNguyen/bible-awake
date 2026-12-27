@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Play, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Lock, Play, Plus } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
+import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
 import { BIBLE_CHAPTERS, ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
-import {
-  extractMentionToken,
-  findVerseByMention,
-  formatCitationLabel,
-} from '../lib/bibleRef';
+import { extractMentionToken, findVerseByMention } from '../lib/bibleRef';
+import { isQuestionAnswered } from '../lib/progress';
 import type { BibleVerse } from '../types';
 
 export function StudyPage() {
@@ -27,6 +25,8 @@ export function StudyPage() {
     toggleHighlight,
     answers,
     updateAnswerText,
+    setAnswerOptions,
+    setAnswerCloze,
     addCitation,
     removeCitation,
   } = useAppStore();
@@ -64,8 +64,8 @@ export function StudyPage() {
   const activeQuestion = chapterQuestions[activeIdx] ?? chapterQuestions[0];
   const linkedVerseSet = new Set(activeQuestion?.linkedVerses ?? []);
 
-  const doneCount = chapterQuestions.filter(
-    (q) => (answers[q.id]?.text ?? '').trim().length > 0,
+  const doneCount = chapterQuestions.filter((q) =>
+    isQuestionAnswered(q, answers[q.id]),
   ).length;
 
   const flashSaved = () => {
@@ -268,14 +268,13 @@ export function StudyPage() {
   );
 
   const ans = activeQuestion ? answers[activeQuestion.id] : undefined;
-  const isCardAnswered = (ans?.text ?? '').trim().length > 0;
 
   const flashcardPane = (
     <div
       className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-10 sm:py-12 flex flex-col justify-center"
       style={{ backgroundColor: 'var(--bg-panel)' }}
     >
-      <div className="w-full max-w-[460px] mx-auto space-y-6">
+      <div className="w-full max-w-[470px] mx-auto space-y-5">
         {/* Progress Header */}
         <div className="flex items-center justify-between gap-3">
           <span
@@ -287,7 +286,7 @@ export function StudyPage() {
 
           <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
             {chapterQuestions.map((q, idx) => {
-              const answered = (answers[q.id]?.text ?? '').trim().length > 0;
+              const answered = isQuestionAnswered(q, answers[q.id]);
               const isCurrent = idx === activeIdx;
               return (
                 <button
@@ -323,7 +322,6 @@ export function StudyPage() {
         {/* Stacked Physical Flashcard Deck */}
         {activeQuestion && (
           <div className="relative pt-1 pb-4">
-            {/* Back card layer 2 */}
             <div
               aria-hidden="true"
               className="absolute inset-x-4 top-3 bottom-0 rounded-3xl border transition-transform duration-300"
@@ -334,7 +332,6 @@ export function StudyPage() {
                 transform: 'rotate(-1.5deg)',
               }}
             />
-            {/* Back card layer 1 */}
             <div
               aria-hidden="true"
               className="absolute inset-x-2 top-2 bottom-2 rounded-3xl border transition-transform duration-300"
@@ -346,147 +343,37 @@ export function StudyPage() {
               }}
             />
 
-            {/* Main Active Card */}
-            <article
-              key={activeQuestion.id}
-              className="relative rounded-3xl border-[1.5px] p-6 sm:p-8 space-y-5 transition-all"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-subtle)',
-                boxShadow: '0 4px 0 var(--border-subtle), 0 14px 32px rgba(31,30,26,0.05)',
+            <InteractiveQuestionCard
+              question={activeQuestion}
+              answer={ans}
+              refPrefix={chapter.book}
+              savedState={savedState}
+              mentionGuide={`Gõ @${chapter.chapter}:17 hoặc bấm + Trích dẫn bên trái`}
+              mentionHint={
+                mentionHint && mentionHint.questionId === activeQuestion.id
+                  ? {
+                      label: `${chapter.book} ${chapter.chapter}:${mentionHint.verse}`,
+                      excerpt: `${mentionHint.text.slice(0, 62)}…`,
+                      onAccept: acceptMentionHint,
+                    }
+                  : null
+              }
+              onTextChange={(nextText, cursor) =>
+                handleAnswerChange(activeQuestion.id, nextText, cursor)
+              }
+              onOptionsChange={(ids) => {
+                setAnswerOptions(activeQuestion.id, ids);
+                flashSaved();
               }}
-            >
-              {/* Top Row: Reference pill + Completed checkmark */}
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="font-mono-ref text-[11px] font-medium px-2.5 py-1 rounded-full"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  {chapter.book} {activeQuestion.refLabel}
-                </span>
-
-                <span
-                  className="w-6 h-6 rounded-full flex items-center justify-center border transition-colors"
-                  style={{
-                    backgroundColor: isCardAnswered ? 'var(--sage-soft)' : 'transparent',
-                    borderColor: isCardAnswered ? 'var(--sage)' : 'var(--border-subtle)',
-                    color: isCardAnswered ? 'var(--sage)' : 'var(--text-subtle)',
-                  }}
-                  title={isCardAnswered ? 'Đã trả lời' : 'Chưa trả lời'}
-                >
-                  <Check size={13} strokeWidth={2.5} />
-                </span>
-              </div>
-
-              {/* Question Prompt */}
-              <h2
-                className="font-serif-bible text-[21px] sm:text-[22px] leading-[1.45] font-semibold"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {activeQuestion.prompt}
-              </h2>
-
-              {/* Embedded Bible Verse Citations */}
-              {ans && ans.citations.length > 0 && (
-                <div className="space-y-2">
-                  {ans.citations.map((cite) => (
-                    <div
-                      key={cite.id}
-                      className="relative pl-3.5 pr-7 py-2.5 rounded-xl border-l-[3px]"
-                      style={{
-                        backgroundColor: 'var(--bg-quote)',
-                        borderColor: 'var(--accent)',
-                      }}
-                    >
-                      <div
-                        className="font-mono-ref text-[11px] mb-0.5"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        {formatCitationLabel(cite.book, cite.chapter, cite.verse)}
-                      </div>
-                      <p
-                        className="font-serif-bible italic text-[13.5px] leading-relaxed"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        “{cite.text}”
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          removeCitation(activeQuestion.id, cite.id);
-                          flashSaved();
-                        }}
-                        aria-label="Xóa trích dẫn"
-                        className="absolute top-2 right-2 p-1 rounded opacity-45 hover:opacity-100 cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <X size={13} strokeWidth={1.8} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Answer Input Area */}
-              <div
-                className="rounded-2xl border p-3.5 space-y-2"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-              >
-                <textarea
-                  value={ans?.text ?? ''}
-                  onChange={(e) =>
-                    handleAnswerChange(
-                      activeQuestion.id,
-                      e.target.value,
-                      e.target.selectionStart ?? e.target.value.length,
-                    )
-                  }
-                  rows={4}
-                  placeholder="Viết suy ngẫm của bạn..."
-                  className="w-full resize-none bg-transparent outline-none text-[14.5px] leading-[1.68] placeholder:italic"
-                  style={{ color: 'var(--text-primary)' }}
-                />
-
-                {mentionHint && mentionHint.questionId === activeQuestion.id && (
-                  <button
-                    type="button"
-                    onClick={acceptMentionHint}
-                    className="w-full text-left px-3 py-2 rounded-xl border text-[12px] cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-card)',
-                      borderColor: 'var(--accent)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    <span className="font-mono-ref font-medium mr-1.5" style={{ color: 'var(--accent)' }}>
-                      + {chapter.book} {chapter.chapter}:{mentionHint.verse}
-                    </span>
-                    <span className="font-serif-bible italic" style={{ color: 'var(--text-muted)' }}>
-                      {mentionHint.text.slice(0, 62)}…
-                    </span>
-                  </button>
-                )}
-
-                <div className="flex items-center justify-between gap-2 pt-1 border-t text-[11.5px]" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-subtle)' }}>
-                  <span>
-                    Gõ <span className="font-mono-ref">@{chapter.chapter}:17</span> để trích thêm câu
-                  </span>
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                    <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: savedState === 'saving' ? 'var(--accent)' : 'var(--sage)' }}
-                    />
-                    {savedState === 'saving' ? 'Đang lưu' : 'Đã lưu'}
-                  </span>
-                </div>
-              </div>
-            </article>
+              onClozeChange={(filled) => {
+                setAnswerCloze(activeQuestion.id, filled);
+                flashSaved();
+              }}
+              onRemoveCitation={(citeId) => {
+                removeCitation(activeQuestion.id, citeId);
+                flashSaved();
+              }}
+            />
           </div>
         )}
 
@@ -506,7 +393,7 @@ export function StudyPage() {
           <div className="flex items-center gap-2">
             {chapterQuestions.map((q, idx) => {
               const isCurrent = idx === activeIdx;
-              const answered = (answers[q.id]?.text ?? '').trim().length > 0;
+              const answered = isQuestionAnswered(q, answers[q.id]);
               return (
                 <button
                   key={q.id}
@@ -542,7 +429,7 @@ export function StudyPage() {
               type="button"
               onClick={() => {
                 const firstMissingIdx = chapterQuestions.findIndex(
-                  (q) => (answers[q.id]?.text ?? '').trim().length === 0,
+                  (q) => !isQuestionAnswered(q, answers[q.id]),
                 );
                 if (firstMissingIdx !== -1) goToCard(firstMissingIdx);
               }}
