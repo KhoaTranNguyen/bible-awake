@@ -270,8 +270,7 @@ export function ProfilePage() {
                 </div>
               ) : (
                 <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Bạn chưa chọn Câu Neo cho Chặng 1. Vào mục <strong>Nhìn lại</strong> sau 3 bài
-                  học để giữ lại câu Kinh Thánh muốn mang theo tuần này.
+                  Chưa chọn Câu Neo. Mở <strong>Nhìn lại</strong> sau 3 bài học.
                 </p>
               )}
             </div>
@@ -354,40 +353,45 @@ export function ProfilePage() {
               </label>
 
               {/* Real 2027 Curriculum Calendar Heatmap (78 unlock dates) */}
-              <div className="pt-2 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      Lịch học 2027
-                    </div>
-                    <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      {hoveredDay ??
-                        `${completedCount} / ${CURRICULUM_TOTAL_LESSONS} bài đã xong · 04/01 → 23/07/2027`}
-                    </div>
+              <div className="pt-2 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-xs font-semibold shrink-0" style={{ color: 'var(--text-primary)' }}>
+                    Lịch học 2027
                   </div>
-                  <div className="flex items-center gap-2 text-[10.5px]" style={{ color: 'var(--text-subtle)' }}>
+                  <div
+                    className="flex items-center gap-2.5 text-[10.5px] shrink-0"
+                    style={{ color: 'var(--text-subtle)' }}
+                  >
                     <span className="inline-flex items-center gap-1">
                       <span
                         className="w-2.5 h-2.5 rounded-[2px] inline-block"
                         style={{ backgroundColor: 'var(--heat-2)' }}
                       />
-                      Lịch mở
+                      Lịch
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <span
                         className="w-2.5 h-2.5 rounded-[2px] inline-block"
                         style={{ backgroundColor: 'var(--accent)' }}
                       />
-                      Sẵn sàng
+                      Mở
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <span
                         className="w-2.5 h-2.5 rounded-[2px] inline-block"
                         style={{ backgroundColor: 'var(--heat-4)' }}
                       />
-                      Đã xong
+                      Xong
                     </span>
                   </div>
+                </div>
+
+                {/* Fixed-height single-line status readout prevents layout jump on hover/tap */}
+                <div
+                  className="h-4 leading-4 text-[11px] truncate"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {hoveredDay ?? `${completedCount}/${CURRICULUM_TOTAL_LESSONS} bài xong`}
                 </div>
 
                 <div
@@ -414,15 +418,16 @@ export function ProfilePage() {
                       {weeks.map((week, wi) => (
                         <div key={wi} className="flex flex-col gap-1">
                           {week.map((day) => {
+                            const shortDate = day.display.slice(0, 5);
                             const tooltip = day.lesson
-                              ? `${day.display} · Bài ${day.lesson.index}: ${day.lesson.topic} (${
+                              ? `${shortDate} · ${day.lesson.topic} · ${
                                   day.status === 'done'
-                                    ? 'Đã xong'
+                                    ? 'Xong'
                                     : day.status === 'ready'
-                                      ? 'Sẵn sàng học'
-                                      : 'Chờ mở khóa'
-                                })`
-                              : `${day.display} · Ngày nghỉ`;
+                                      ? 'Mở'
+                                      : 'Sắp mở'
+                                }`
+                              : `${shortDate} · Nghỉ`;
 
                             return (
                               <button
