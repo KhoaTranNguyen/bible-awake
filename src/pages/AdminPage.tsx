@@ -32,6 +32,7 @@ import {
 import {
   getAllMergedLessons,
   useAdminStore,
+  type LessonDraftOverride,
   type MergedAdminLesson,
 } from '../store/useAdminStore';
 
@@ -132,11 +133,45 @@ export function AdminPage() {
   const [resolving, setResolving] = useState(false);
   const [resolveErr, setResolveErr] = useState<string | null>(null);
   const [resolveMsg, setResolveMsg] = useState<string | null>(null);
+  const [pendingPatch, setPendingPatch] = useState<Partial<LessonDraftOverride>>({});
+  const [savedFlash, setSavedFlash] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const selectedLesson = useMemo(
     () => lessons.find((l) => l.id === selectedId) ?? lessons[0],
     [lessons, selectedId],
   );
+  const isDirty = Object.keys(pendingPatch).length > 0;
+
+  // Displayed editor state merges saved lesson with unsaved local buffer
+  const displayLesson: MergedAdminLesson = useMemo(() => {
+    if (!isDirty) return selectedLesson;
+    return {
+      ...selectedLesson,
+      ...pendingPatch,
+      unlockDateDisplay: pendingPatch.unlockDate
+        ? formatIsoToDmy(pendingPatch.unlockDate)
+        : selectedLesson.unlockDateDisplay,
+    };
+  }, [selectedLesson, pendingPatch, isDirty]);
+
+  const stagePatch = (patch: Partial<LessonDraftOverride>) => {
+    setSavedFlash(false);
+    setPendingPatch((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleSavePending = () => {
+    if (!isDirty) return;
+    updateLesson(selectedLesson.id, pendingPatch);
+    setPendingPatch({});
+    setSavedFlash(true);
+    window.setTimeout(() => setSavedFlash(false), 1800);
+  };
+
+  const handleDiscardPending = () => {
+    setPendingPatch({});
+    setVideoUrlDraft(selectedLesson.youtubeUrl ?? '');
+  };
 
   const stats = useMemo(() => {
     const untouched = lessons.filter((l) => getDerivedStatus(l) === 'untouched').length;
@@ -152,15 +187,16 @@ export function AdminPage() {
   }, [lessons, allCheckpoints]);
 
   useEffect(() => {
-    if (editingRewindStage === null) return;
+    if (editingRewindStage === null && !confirmResetOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setEditingRewindStage(null);
+        setConfirmResetOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editingRewindStage]);
+  }, [editingRewindStage, confirmResetOpen]);
 
   const filteredStages = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -184,6 +220,15 @@ export function AdminPage() {
   }, [allCheckpoints, lessons, search, stageFilter, ownerFilter, statusFilter]);
 
   const handleSelectLesson = (lesson: MergedAdminLesson, switchToEditor = false) => {
+    if (
+      lesson.id !== selectedLesson.id &&
+      isDirty &&
+      !window.confirm('Bạn có thay đổi chưa lưu ở bài hiện tại. Bỏ thay đổi và chuyển bài?')
+    ) {
+      return;
+    }
+    setPendingPatch({});
+    setSavedFlash(false);
     setSelectedId(lesson.id);
     setVideoUrlDraft(lesson.youtubeUrl ?? '');
     setResolveErr(null);
@@ -231,7 +276,7 @@ export function AdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
-      updateLesson(selectedLesson.id, {
+      stagePatch({
         youtubeId: data.youtubeId,
         youtubeUrl: data.youtubeUrl,
         vttPath: data.vttUrl,
@@ -900,8 +945,8 @@ export function AdminPage() {
                 {selectedLesson.hasOverride && (
                   <button
                     type="button"
-                    onClick={() => resetLesson(selectedLesson.id)}
-                    title="Đặt lại về dữ liệu gốc"
+                    onClick={() => setConfirmResetOpen(true)}
+                    title="Đặt lại riêng bài này về dữ liệu gốc"
                     className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border cursor-pointer hover:opacity-80"
                     style={{
                       backgroundColor: 'var(--bg-panel)',
@@ -913,15 +958,44 @@ export function AdminPage() {
                     Đặt lại
                   </button>
                 )}
-                <span
-                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full"
-                  style={{ backgroundColor: 'var(--sage-soft)', color: 'var(--sage)' }}
+                {isDirty && (
+                  <button
+                    type="button"
+                    onClick={handleDiscardPending}
+                    className="text-[11px] px-2.5 py-1 rounded-full border cursor-pointer hover:opacity-80"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Hủy nháp
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!isDirty}
+                  onClick={handleSavePending}
+                  className="tactile-btn inline-flex items-center gap-1 text-[11.5px] font-semibold px-3.5 py-1.5 rounded-full cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <Check size={11} />
-                  Tự lưu nháp
-                </span>
+                  <Check size={12} strokeWidth={2.4} />
+                  {savedFlash ? 'Đã lưu' : isDirty ? 'Lưu thay đổi' : 'Đã lưu'}
+                </button>
               </div>
             </div>
+
+            {isDirty && (
+              <p
+                className="text-[11.5px] px-3 py-1.5 rounded-xl border"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  borderColor: 'var(--accent)',
+                  color: 'var(--accent)',
+                }}
+              >
+                Bạn đang có thay đổi nháp trên bộ nhớ tạm — bấm <strong>Lưu thay đổi</strong> để ghi lại.
+              </p>
+            )}
 
             {/* Editor Tabs */}
             <div
@@ -931,7 +1005,7 @@ export function AdminPage() {
               {[
                 { id: 'info' as const, label: 'Thông tin & Lịch', icon: BookOpen },
                 { id: 'video' as const, label: 'Video & Phụ đề CC', icon: Film },
-                { id: 'questions' as const, label: `Câu hỏi (${selectedLesson.studyQuestions.length + selectedLesson.videoQuestions.length})`, icon: HelpCircle },
+                { id: 'questions' as const, label: `Câu hỏi (${displayLesson.studyQuestions.length + displayLesson.videoQuestions.length})`, icon: HelpCircle },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
@@ -964,8 +1038,8 @@ export function AdminPage() {
                     </span>
                     <input
                       type="text"
-                      value={selectedLesson.topic}
-                      onChange={(e) => updateLesson(selectedLesson.id, { topic: e.target.value })}
+                      value={displayLesson.topic}
+                      onChange={(e) => stagePatch({ topic: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border text-[13.5px] outline-none"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
@@ -981,8 +1055,8 @@ export function AdminPage() {
                     </span>
                     <input
                       type="text"
-                      value={selectedLesson.book}
-                      onChange={(e) => updateLesson(selectedLesson.id, { book: e.target.value })}
+                      value={displayLesson.book}
+                      onChange={(e) => stagePatch({ book: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
@@ -998,10 +1072,8 @@ export function AdminPage() {
                     </span>
                     <input
                       type="text"
-                      value={selectedLesson.principleCode}
-                      onChange={(e) =>
-                        updateLesson(selectedLesson.id, { principleCode: e.target.value })
-                      }
+                      value={displayLesson.principleCode}
+                      onChange={(e) => stagePatch({ principleCode: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
@@ -1017,11 +1089,9 @@ export function AdminPage() {
                     </span>
                     <input
                       type="text"
-                      value={selectedLesson.passageRef ?? ''}
+                      value={displayLesson.passageRef ?? ''}
                       placeholder="vd: Rô-ma 10"
-                      onChange={(e) =>
-                        updateLesson(selectedLesson.id, { passageRef: e.target.value || null })
-                      }
+                      onChange={(e) => stagePatch({ passageRef: e.target.value || null })}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
@@ -1038,10 +1108,10 @@ export function AdminPage() {
                     </span>
                     <input
                       type="date"
-                      value={selectedLesson.unlockDate}
+                      value={displayLesson.unlockDate}
                       onChange={(e) => {
                         if (!e.target.value) return;
-                        updateLesson(selectedLesson.id, { unlockDate: e.target.value });
+                        stagePatch({ unlockDate: e.target.value });
                       }}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none"
                       style={{
@@ -1060,12 +1130,12 @@ export function AdminPage() {
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {OWNERS.map((owner) => {
-                      const active = selectedLesson.owner === owner;
+                      const active = displayLesson.owner === owner;
                       return (
                         <button
                           key={owner}
                           type="button"
-                          onClick={() => updateLesson(selectedLesson.id, { owner })}
+                          onClick={() => stagePatch({ owner })}
                           className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors"
                           style={{
                             backgroundColor: active ? 'var(--accent)' : 'var(--bg-panel)',
@@ -1220,12 +1290,10 @@ export function AdminPage() {
             {/* TAB 3: Google-Forms-style flexible Question Builder */}
             {tab === 'questions' && (
               <QuestionBuilder
-                lessonId={selectedLesson.id}
-                studyQuestions={selectedLesson.studyQuestions}
-                videoQuestions={selectedLesson.videoQuestions}
-                onChange={(bucket, next) =>
-                  updateLesson(selectedLesson.id, { [bucket]: next })
-                }
+                lessonId={displayLesson.id}
+                studyQuestions={displayLesson.studyQuestions}
+                videoQuestions={displayLesson.videoQuestions}
+                onChange={(bucket, next) => stagePatch({ [bucket]: next })}
               />
             )}
           </section>
@@ -1443,6 +1511,59 @@ export function AdminPage() {
             </div>
           );
         })()}
+        {/* Reset Single Lesson Confirmation Modal */}
+        {confirmResetOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConfirmResetOpen(false);
+            }}
+          >
+            <div
+              className="w-full max-w-[420px] rounded-3xl border p-6 space-y-4"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+                boxShadow: 'var(--shadow-popover)',
+              }}
+            >
+              <div className="space-y-1.5">
+                <h2
+                  className="font-serif-bible text-xl font-semibold"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Đặt lại bài này?
+                </h2>
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Chỉ đặt lại riêng <strong>Bài {selectedLesson.index}: {selectedLesson.topic}</strong>{' '}
+                  về dữ liệu gốc. Các bài khác và chặng khác không bị ảnh hưởng.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetOpen(false)}
+                  className="tactile-pill text-[12.5px] font-medium px-4 py-2 rounded-full cursor-pointer"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetLesson(selectedLesson.id);
+                    setPendingPatch({});
+                    setConfirmResetOpen(false);
+                  }}
+                  className="tactile-btn text-[12.5px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+                >
+                  Xác nhận đặt lại
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
