@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Download,
   Film,
   HelpCircle,
   LayoutList,
@@ -70,6 +69,41 @@ function getDerivedStatus(lesson: MergedAdminLesson): DerivedStatus {
 }
 
 const OWNERS: CurriculumOwner[] = ['Quân', 'Khoa', 'Giao'];
+
+const NT_BOOKS = [
+  'Ma-thi-ơ',
+  'Mác',
+  'Lu-ca',
+  'Giăng',
+  'Công vụ',
+  'Rô-ma',
+  'I Cô-rinh-tô',
+  'II Cô-rinh-tô',
+  'Ga-la-ti',
+  'Ê-phê-sô',
+  'Phi-líp',
+  'Cô-lô-se',
+  'I Tê-sa-lô-ni-ca',
+  'II Tê-sa-lô-ni-ca',
+  'I Ti-mô-thê',
+  'II Ti-mô-thê',
+  'Tít',
+  'Phi-lê-môn',
+  'Hê-bơ-rơ',
+  'Gia-cơ',
+  'I Phi-e-rơ',
+  'II Phi-e-rơ',
+  'I Giăng',
+  'II Giăng',
+  'III Giăng',
+  'Giu-đe',
+  'Khải-huyền',
+];
+
+function extractChapterInput(passageRef: string | null | undefined, book: string): string {
+  if (!passageRef) return '';
+  return passageRef.replace(book, '').trim();
+}
 
 function formatDuration(sec?: number): string {
   if (!sec || sec <= 0) return '—';
@@ -305,35 +339,9 @@ export function AdminPage() {
     }
   };
 
-  const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(lessons, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `curriculum-78-lessons-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
-      <TopNav
-        rightSlot={
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer hover:opacity-85 whitespace-nowrap"
-            style={{
-              backgroundColor: 'var(--bg-panel)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            <Download size={12} />
-            Xuất JSON
-          </button>
-        }
-      />
+      <TopNav />
 
       <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-6 pb-20">
         {/* Generalized Evergreen Header */}
@@ -1053,27 +1061,47 @@ export function AdminPage() {
                     <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                       Sách
                     </span>
-                    <input
-                      type="text"
-                      value={displayLesson.book}
-                      onChange={(e) => stagePatch({ book: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none"
+                    <select
+                      value={NT_BOOKS.includes(displayLesson.book) ? displayLesson.book : ''}
+                      onChange={(e) => {
+                        const nextBook = e.target.value;
+                        const ch = extractChapterInput(displayLesson.passageRef, displayLesson.book);
+                        stagePatch({
+                          book: nextBook,
+                          passageRef: nextBook && ch ? `${nextBook} ${ch}` : nextBook || null,
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none cursor-pointer"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
                         borderColor: 'var(--border-subtle)',
                         color: 'var(--text-primary)',
                       }}
-                    />
+                    >
+                      <option value="">Chọn sách...</option>
+                      {NT_BOOKS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
                   </label>
 
                   <label className="space-y-1 block">
                     <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                      Mã nguyên tắc (NT#)
+                      Đoạn
                     </span>
                     <input
                       type="text"
-                      value={displayLesson.principleCode}
-                      onChange={(e) => stagePatch({ principleCode: e.target.value })}
+                      value={extractChapterInput(displayLesson.passageRef, displayLesson.book)}
+                      placeholder="vd: 10"
+                      onChange={(e) => {
+                        const ch = e.target.value.trim();
+                        stagePatch({
+                          passageRef:
+                            displayLesson.book && ch ? `${displayLesson.book} ${ch}` : null,
+                        });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
@@ -1083,25 +1111,7 @@ export function AdminPage() {
                     />
                   </label>
 
-                  <label className="space-y-1 block">
-                    <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                      Đoạn Kinh Thánh thực tế
-                    </span>
-                    <input
-                      type="text"
-                      value={displayLesson.passageRef ?? ''}
-                      placeholder="vd: Rô-ma 10"
-                      onChange={(e) => stagePatch({ passageRef: e.target.value || null })}
-                      className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none"
-                      style={{
-                        backgroundColor: 'var(--bg-panel)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-primary)',
-                      }}
-                    />
-                  </label>
-
-                  <label className="space-y-1 block">
+                  <label className="space-y-1 block sm:col-span-2">
                     <span className="text-[11.5px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                       <Calendar size={12} />
                       Ngày mở khóa
