@@ -121,17 +121,31 @@ export function mergeLessonWithOverride(
   };
 }
 
+export interface CustomStageDraft {
+  stage: number;
+  id: string;
+  title: string;
+  unlockDate: string;
+  unlockDateDisplay: string;
+}
+
 interface AdminState {
   overrides: Record<string, LessonDraftOverride>;
+  customStages: CustomStageDraft[];
+  customLessons: LessonTemplate[];
   updateLesson: (lessonId: string, patch: Partial<LessonDraftOverride>) => void;
+  addStage: () => CustomStageDraft;
+  addLessonToStage: (stage: number) => LessonTemplate;
   resetLesson: (lessonId: string) => void;
   resetAll: () => void;
 }
 
 export const useAdminStore = create<AdminState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       overrides: {},
+      customStages: [],
+      customLessons: [],
       updateLesson: (lessonId, patch) =>
         set((state) => ({
           overrides: {
@@ -143,18 +157,81 @@ export const useAdminStore = create<AdminState>()(
             },
           },
         })),
+      addStage: () => {
+        const state = get();
+        const existingMax = Math.max(
+          26,
+          ...state.customStages.map((s) => s.stage),
+        );
+        const nextStage = existingMax + 1;
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const created: CustomStageDraft = {
+          stage: nextStage,
+          id: `rewind-stage-${String(nextStage).padStart(2, '0')}`,
+          title: `Nhìn lại · Chặng ${nextStage}`,
+          unlockDate: todayIso,
+          unlockDateDisplay: formatDmy(todayIso),
+        };
+        set({ customStages: [...state.customStages, created] });
+        return created;
+      },
+      addLessonToStage: (stage) => {
+        const state = get();
+        const allCount = CURRICULUM_LESSONS.length + state.customLessons.length;
+        const nextIndex = allCount + 1;
+        const stageCount =
+          CURRICULUM_LESSONS.filter((l) => l.stage === stage).length +
+          state.customLessons.filter((l) => l.stage === stage).length;
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const id = `custom-lesson-${Date.now()}`;
+        const created: LessonTemplate = {
+          index: nextIndex,
+          id,
+          stage,
+          stageLessonOrder: Math.min(3, stageCount + 1) as 1 | 2 | 3,
+          topic: `Bài mới ${nextIndex}`,
+          book: 'Chưa chọn sách',
+          principleCode: 'NT1',
+          owner: 'Quân',
+          unlockDate: todayIso,
+          unlockDateDisplay: formatDmy(todayIso),
+          chapterId: null,
+          passageRef: null,
+          videoId: `vid-${id}`,
+          youtubeId: null,
+          youtubeUrl: null,
+          vttPath: null,
+          status: 'draft',
+          studyQuestionSlots: [
+            { order: 1, kind: 'multi', tag: 'Quan sát · Cấu trúc' },
+            { order: 2, kind: 'cloze', tag: 'Quan sát · Neo câu gốc' },
+            { order: 3, kind: 'reflection', tag: 'Quan sát · Đặt câu hỏi' },
+          ],
+          videoQuestionSlots: [
+            { order: 1, kind: 'choice', tag: 'Giải nghĩa · Soi bối cảnh' },
+            { order: 2, kind: 'reflection', tag: 'Áp dụng · Đời sống' },
+          ],
+        };
+        set({ customLessons: [...state.customLessons, created] });
+        return created;
+      },
       resetLesson: (lessonId) =>
         set((state) => {
           const next = { ...state.overrides };
           delete next[lessonId];
           return { overrides: next };
         }),
-      resetAll: () => set({ overrides: {} }),
+      resetAll: () => set({ overrides: {}, customStages: [], customLessons: [] }),
     }),
     { name: 'bible-study-admin-v1' },
   ),
 );
 
-export function getAllMergedLessons(overrides: Record<string, LessonDraftOverride>) {
-  return CURRICULUM_LESSONS.map((l) => mergeLessonWithOverride(l, overrides[l.id]));
+export function getAllMergedLessons(
+  overrides: Record<string, LessonDraftOverride>,
+  customLessons: LessonTemplate[] = [],
+) {
+  return [...CURRICULUM_LESSONS, ...customLessons].map((l) =>
+    mergeLessonWithOverride(l, overrides[l.id]),
+  );
 }

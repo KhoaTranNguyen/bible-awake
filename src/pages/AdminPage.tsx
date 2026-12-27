@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Film,
   HelpCircle,
@@ -15,13 +17,13 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
-import { CurriculumStageList } from '../components/CurriculumStageList';
 import {
-  CURRICULUM_TOTAL_STAGES,
   REWIND_CHECKPOINTS,
   type CurriculumOwner,
   type LessonContentStatus,
@@ -55,10 +57,37 @@ function formatDuration(sec?: number): string {
 }
 
 export function AdminPage() {
-  const { overrides, updateLesson, resetLesson } = useAdminStore();
-  const lessons = useMemo(() => getAllMergedLessons(overrides), [overrides]);
+  const {
+    overrides,
+    customStages,
+    customLessons,
+    updateLesson,
+    addStage,
+    addLessonToStage,
+    resetLesson,
+  } = useAdminStore();
+  const lessons = useMemo(
+    () => getAllMergedLessons(overrides, customLessons),
+    [overrides, customLessons],
+  );
+  const allCheckpoints = useMemo(
+    () => [
+      ...REWIND_CHECKPOINTS,
+      ...customStages.map((s) => ({
+        ...s,
+        afterLessonIndex: 0,
+        lessonIds: [] as string[],
+        topics: [] as string[],
+        status: 'draft' as const,
+      })),
+    ],
+    [customStages],
+  );
 
-  const [viewMode, setViewMode] = useState<AdminViewMode>('editor');
+  // Default to Stage Accordion List; clicking any lesson opens the 2-column Editor popup
+  const [viewMode, setViewMode] = useState<AdminViewMode>('stages');
+  const [editorPopupOpen, setEditorPopupOpen] = useState(false);
+  const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true });
   const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id ?? '');
   const [tab, setTab] = useState<EditorTab>('info');
   const [search, setSearch] = useState('');
@@ -80,12 +109,28 @@ export function AdminPage() {
     const ready = lessons.filter((l) => l.status === 'ready').length;
     const withVideo = lessons.filter((l) => Boolean(l.youtubeId)).length;
     const edited = lessons.filter((l) => l.hasOverride).length;
-    return { total: lessons.length, ready, withVideo, edited };
-  }, [lessons]);
+    return {
+      total: lessons.length,
+      stages: allCheckpoints.length,
+      ready,
+      withVideo,
+      edited,
+    };
+  }, [lessons, allCheckpoints]);
+
+  useEffect(() => {
+    if (!editorPopupOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditorPopupOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editorPopupOpen]);
 
   const filteredStages = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return REWIND_CHECKPOINTS.filter((cp) => stageFilter === 0 || cp.stage === stageFilter)
+    return allCheckpoints
+      .filter((cp) => stageFilter === 0 || cp.stage === stageFilter)
       .map((cp) => {
         const stageLessons = lessons.filter((l) => {
           if (l.stage !== cp.stage) return false;
@@ -100,14 +145,29 @@ export function AdminPage() {
         });
         return { checkpoint: cp, stageLessons };
       })
-      .filter((s) => s.stageLessons.length > 0);
-  }, [lessons, search, stageFilter, ownerFilter, statusFilter]);
+      .filter((s) => s.stageLessons.length > 0 || (!q && ownerFilter === 'all' && statusFilter === 'all'));
+  }, [allCheckpoints, lessons, search, stageFilter, ownerFilter, statusFilter]);
 
-  const handleSelectLesson = (lesson: MergedAdminLesson) => {
+  const handleSelectLesson = (lesson: MergedAdminLesson, openPopup = false) => {
     setSelectedId(lesson.id);
     setVideoUrlDraft(lesson.youtubeUrl ?? '');
     setResolveErr(null);
     setResolveMsg(null);
+    if (openPopup) setEditorPopupOpen(true);
+  };
+
+  const handleAddStage = () => {
+    const created = addStage();
+    setOpenStages((prev) => ({ ...prev, [created.stage]: true }));
+  };
+
+  const handleAddLesson = (stage: number) => {
+    const created = addLessonToStage(stage);
+    setOpenStages((prev) => ({ ...prev, [stage]: true }));
+    setSelectedId(created.id);
+    setVideoUrlDraft('');
+    setTab('info');
+    setEditorPopupOpen(true);
   };
 
   const handleResolveVideo = async () => {
@@ -233,8 +293,8 @@ export function AdminPage() {
               aria-label="Chế độ hiển thị trang quản trị"
             >
               {[
-                { id: 'editor' as const, label: 'Trình soạn 2 cột', icon: PanelLeft },
                 { id: 'stages' as const, label: 'Danh sách chặng', icon: LayoutList },
+                { id: 'editor' as const, label: 'Trình soạn 2 cột', icon: PanelLeft },
               ].map((m) => {
                 const Icon = m.icon;
                 const active = viewMode === m.id;
@@ -263,9 +323,9 @@ export function AdminPage() {
           <div className="grid grid-cols-4 gap-2 sm:gap-2.5 text-center">
             {[
               { label: 'Tổng bài', value: stats.total },
+              { label: 'Chặng', value: stats.stages },
               { label: 'Sẵn sàng', value: stats.ready, accent: 'var(--sage)' },
-              { label: 'Có Video', value: `${stats.withVideo}/78`, accent: 'var(--accent)' },
-              { label: 'Đã chỉnh', value: stats.edited },
+              { label: 'Có Video', value: `${stats.withVideo}/${stats.total}`, accent: 'var(--accent)' },
             ].map((kpi) => (
               <div
                 key={kpi.label}
@@ -286,10 +346,248 @@ export function AdminPage() {
           </div>
         </header>
 
-        {viewMode === 'stages' ? (
-          <CurriculumStageList />
-        ) : (
-        <>
+        {viewMode === 'stages' && (
+          <section className="space-y-4">
+            {/* Stage Management Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['all', 'Quân', 'Khoa', 'Giao'] as const).map((o) => {
+                  const active = ownerFilter === o;
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      onClick={() => setOwnerFilter(o)}
+                      className="text-[12px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--accent)' : 'var(--bg-card)',
+                        borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                        color: active ? '#FAF9F6' : 'var(--text-muted)',
+                      }}
+                    >
+                      {o === 'all' ? `Tất cả (${stats.total})` : o}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddStage}
+                className="tactile-btn inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+              >
+                <Plus size={14} strokeWidth={2.2} />
+                Thêm chặng mới
+              </button>
+            </div>
+
+            {/* Stage Accordions (with + Thêm bài inside each stage; click lesson -> opens 2-column editor popup) */}
+            <div className="space-y-3">
+              {filteredStages.map(({ checkpoint, stageLessons }) => {
+                const isOpen = ownerFilter !== 'all' || Boolean(openStages[checkpoint.stage]);
+                const readyCount = stageLessons.filter((l) => l.status === 'ready').length;
+                return (
+                  <div
+                    key={checkpoint.id}
+                    className="rounded-2xl border overflow-hidden"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenStages((prev) => ({
+                          ...prev,
+                          [checkpoint.stage]: !prev[checkpoint.stage],
+                        }))
+                      }
+                      className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-90"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="font-mono-ref text-[11px] font-semibold uppercase tracking-[0.14em]"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            Chặng {checkpoint.stage}
+                          </span>
+                          <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
+                            {stageLessons.length} bài
+                          </span>
+                          {readyCount > 0 && (
+                            <span
+                              className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                              style={{ backgroundColor: 'var(--sage-soft)', color: 'var(--sage)' }}
+                            >
+                              {readyCount} sẵn sàng
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[13px] mt-1 truncate" style={{ color: 'var(--text-muted)' }}>
+                          {stageLessons.length > 0
+                            ? stageLessons.map((l) => l.topic).join(' · ')
+                            : 'Chặng mới — bấm mở để thêm bài học'}
+                        </p>
+                      </div>
+
+                      {isOpen ? (
+                        <ChevronUp size={16} style={{ color: 'var(--text-subtle)' }} />
+                      ) : (
+                        <ChevronDown size={16} style={{ color: 'var(--text-subtle)' }} />
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <div
+                        className="px-4 pb-4 pt-2 border-t space-y-2"
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                      >
+                        {stageLessons.map((lesson) => {
+                          const isReady = lesson.status === 'ready';
+                          return (
+                            <button
+                              key={lesson.id}
+                              type="button"
+                              onClick={() => handleSelectLesson(lesson, true)}
+                              className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left cursor-pointer transition-colors hover:opacity-90"
+                              style={{
+                                backgroundColor: isReady ? 'var(--bg-canvas)' : 'var(--bg-panel)',
+                                borderColor: isReady ? 'var(--accent)' : 'var(--border-subtle)',
+                              }}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span
+                                  className="w-7 h-7 rounded-full font-mono-ref text-[11.5px] font-semibold flex items-center justify-center shrink-0"
+                                  style={{
+                                    backgroundColor: isReady ? 'var(--accent)' : 'var(--bg-card)',
+                                    color: isReady ? '#FAF9F6' : 'var(--text-subtle)',
+                                    border: isReady ? 'none' : '1px solid var(--border-subtle)',
+                                  }}
+                                >
+                                  {lesson.index}
+                                </span>
+                                <div className="min-w-0">
+                                  <p
+                                    className="text-[13.5px] font-semibold truncate"
+                                    style={{ color: 'var(--text-primary)' }}
+                                  >
+                                    {lesson.topic}
+                                  </p>
+                                  <p
+                                    className="text-[11.5px] truncate"
+                                    style={{ color: 'var(--text-muted)' }}
+                                  >
+                                    {lesson.book}: {lesson.principleCode}
+                                    {lesson.youtubeId ? ' · Có Video' : ' · Chưa có Video'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-col items-end gap-1 shrink-0">
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full"
+                                  style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
+                                >
+                                  <User size={10} />
+                                  {lesson.owner}
+                                </span>
+                                <span
+                                  className="font-mono-ref text-[10px]"
+                                  style={{ color: 'var(--text-subtle)' }}
+                                >
+                                  {lesson.unlockDateDisplay}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+
+                        {/* Rewind Milestone Row + Add Lesson Button */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span
+                            className="inline-flex items-center gap-2 text-[12px] font-medium"
+                            style={{ color: 'var(--text-subtle)' }}
+                          >
+                            <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+                            {checkpoint.title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleAddLesson(checkpoint.stage)}
+                            className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-85"
+                            style={{
+                              backgroundColor: 'var(--bg-canvas)',
+                              borderColor: 'var(--accent)',
+                              color: 'var(--accent)',
+                            }}
+                          >
+                            <Plus size={13} />
+                            Thêm bài vào Chặng {checkpoint.stage}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {(viewMode === 'editor' || editorPopupOpen) && (
+        <div
+          className={
+            viewMode === 'stages'
+              ? 'fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-[2px]'
+              : ''
+          }
+          onClick={(e) => {
+            if (viewMode === 'stages' && e.target === e.currentTarget) {
+              setEditorPopupOpen(false);
+            }
+          }}
+        >
+        <div
+          className={
+            viewMode === 'stages'
+              ? 'w-full max-w-[1260px] max-h-[92vh] overflow-y-auto rounded-3xl border p-4 sm:p-6'
+              : ''
+          }
+          style={
+            viewMode === 'stages'
+              ? {
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-subtle)',
+                  boxShadow: 'var(--shadow-popover)',
+                }
+              : undefined
+          }
+        >
+        {viewMode === 'stages' && (
+          <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div>
+              <p className="font-mono-ref text-[10.5px] uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+                Trình soạn 2 cột · Chế độ popup
+              </p>
+              <h2 className="font-serif-bible text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Chỉnh sửa bài {selectedLesson.index}: {selectedLesson.topic}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditorPopupOpen(false)}
+              title="Đóng (Esc)"
+              aria-label="Đóng trình soạn bài"
+              className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer hover:opacity-75"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <X size={15} strokeWidth={2.2} />
+            </button>
+          </div>
+        )}
         {/* Filter Bar */}
         <div
           className="rounded-2xl border p-3 mb-5 flex flex-wrap items-center gap-2.5"
@@ -326,8 +624,8 @@ export function AdminPage() {
               color: 'var(--text-primary)',
             }}
           >
-            <option value={0}>Tất cả chặng ({CURRICULUM_TOTAL_STAGES})</option>
-            {REWIND_CHECKPOINTS.map((cp) => (
+            <option value={0}>Tất cả chặng ({allCheckpoints.length})</option>
+            {allCheckpoints.map((cp) => (
               <option key={cp.stage} value={cp.stage}>
                 Chặng {cp.stage}
               </option>
@@ -1010,7 +1308,8 @@ export function AdminPage() {
             )}
           </section>
         </div>
-        </>
+        </div>
+        </div>
         )}
       </main>
     </div>
