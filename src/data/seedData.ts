@@ -50,7 +50,7 @@ export const BIBLE_CHAPTERS: BibleChapter[] = [
       },
       {
         "verse": 8,
-        "vi": "Nhưng nói làm sao? Đạo ở gần ngươi, ở trong miệng và trong lòng ngươi. Aáy là đạo đức tin mà chúng ta giảng dạy.",
+        "vi": "Nhưng nói làm sao? Đạo ở gần ngươi, ở trong miệng và trong lòng ngươi. Ấy là đạo đức tin mà chúng ta giảng dạy.",
         "en": "But what does it say? “The word is near you; it is in your mouth and in your heart,” that is, the word of faith we are proclaiming:"
       },
       {
@@ -183,7 +183,7 @@ export const BIBLE_CHAPTERS: BibleChapter[] = [
       },
       {
         "verse": 12,
-        "vi": "Aáy vì đó mà chính mình Đức Chúa Jêsus đã chịu khổ tại ngoài cửa thành để lấy huyết mình làm cho dân nên thánh.",
+        "vi": "Ấy vì đó mà chính mình Đức Chúa Jêsus đã chịu khổ tại ngoài cửa thành để lấy huyết mình làm cho dân nên thánh.",
         "en": "And so Jesus also suffered outside the city gate, to sanctify the people by His own blood."
       },
       {
@@ -508,8 +508,8 @@ export const VIDEO_LESSONS: VideoLesson[] = [
   },
   {
     id: 'vid-1co-13',
-    youtubeId: 'gdCLpv9spMQ',
-    title: 'II Cô-rinh-tô — Nguyên Tắc 13: Được Thúc Đẩy Bởi Tình Yêu Thương',
+    youtubeId: 'Oib5sVxEyYs',
+    title: 'I Cô-rinh-tô — Nguyên Tắc 13: Sống Cuộc Đời Được Biến Đổi',
     reference: 'Sống Đổi Mới · I Cô-rinh-tô 13',
     chapterId: '1co-13',
     durationSec: 420,

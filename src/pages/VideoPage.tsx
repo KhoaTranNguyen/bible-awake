@@ -118,7 +118,17 @@ export function VideoPage() {
   const [showResumePill, setShowResumePill] = useState(false);
   const [savedState, setSavedState] = useState<'saved' | 'saving'>('saved');
   const [mobileTab, setMobileTab] = useState<'video' | 'cards'>('video');
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
+  );
   const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
@@ -191,7 +201,7 @@ export function VideoPage() {
         playerRef.current = null;
       }
     };
-  }, [video.youtubeId, video.id, markVideoCompleted]);
+  }, [video.youtubeId, video.id, isDesktop, mobileTab, markVideoCompleted]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -702,60 +712,61 @@ export function VideoPage() {
         }
       />
 
-      {/* Desktop Split-Pane: LEFT = Video + Animated CC, RIGHT = Flashcards */}
-      <div className="hidden md:flex flex-1 min-h-0">
-        <PanelGroup direction="horizontal" autoSaveId="bible-video-split">
-          <Panel defaultSize={56} minSize={38}>
-            {videoPane}
-          </Panel>
-          <PanelResizeHandle
-            className="w-[1px] transition-colors hover:w-[3px] cursor-col-resize"
-            style={{ backgroundColor: 'var(--border-subtle)' }}
-          />
-          <Panel defaultSize={44} minSize={30}>
-            {flashcardPane}
-          </Panel>
-        </PanelGroup>
-      </div>
-
-      {/* Mobile Top Segmented Switch */}
-      <div className="flex md:hidden flex-1 min-h-0 flex-col pb-14">
-        <div
-          className="px-4 py-2 border-b shrink-0"
-          style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-        >
-          <div
-            className="grid grid-cols-2 p-1 rounded-full text-[12.5px] font-semibold"
-            style={{ backgroundColor: 'var(--bg-panel)' }}
-          >
-            <button
-              type="button"
-              onClick={() => setMobileTab('video')}
-              className="py-1.5 rounded-full transition-colors cursor-pointer"
-              style={{
-                backgroundColor: mobileTab === 'video' ? 'var(--bg-card)' : 'transparent',
-                color: mobileTab === 'video' ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: mobileTab === 'video' ? 'var(--shadow-card)' : 'none',
-              }}
-            >
-              Video &amp; CC
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab('cards')}
-              className="py-1.5 rounded-full transition-colors cursor-pointer"
-              style={{
-                backgroundColor: mobileTab === 'cards' ? 'var(--bg-card)' : 'transparent',
-                color: mobileTab === 'cards' ? 'var(--accent)' : 'var(--text-muted)',
-                boxShadow: mobileTab === 'cards' ? 'var(--shadow-card)' : 'none',
-              }}
-            >
-              Thẻ hỏi ({doneCount}/{videoQuestions.length})
-            </button>
-          </div>
+      {/* Render ONLY ONE live player host (desktop split-pane OR mobile active tab) */}
+      {isDesktop ? (
+        <div className="flex flex-1 min-h-0">
+          <PanelGroup direction="horizontal" autoSaveId="bible-video-split">
+            <Panel defaultSize={56} minSize={38}>
+              {videoPane}
+            </Panel>
+            <PanelResizeHandle
+              className="w-[1px] transition-colors hover:w-[3px] cursor-col-resize"
+              style={{ backgroundColor: 'var(--border-subtle)' }}
+            />
+            <Panel defaultSize={44} minSize={30}>
+              {flashcardPane}
+            </Panel>
+          </PanelGroup>
         </div>
-        <div className="flex-1 min-h-0">{mobileTab === 'video' ? videoPane : flashcardPane}</div>
-      </div>
+      ) : (
+        <div className="flex flex-1 min-h-0 flex-col pb-14">
+          <div
+            className="px-4 py-2 border-b shrink-0"
+            style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div
+              className="grid grid-cols-2 p-1 rounded-full text-[12.5px] font-semibold"
+              style={{ backgroundColor: 'var(--bg-panel)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setMobileTab('video')}
+                className="py-1.5 rounded-full transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: mobileTab === 'video' ? 'var(--bg-card)' : 'transparent',
+                  color: mobileTab === 'video' ? 'var(--text-primary)' : 'var(--text-muted)',
+                  boxShadow: mobileTab === 'video' ? 'var(--shadow-card)' : 'none',
+                }}
+              >
+                Video &amp; CC
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileTab('cards')}
+                className="py-1.5 rounded-full transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: mobileTab === 'cards' ? 'var(--bg-card)' : 'transparent',
+                  color: mobileTab === 'cards' ? 'var(--accent)' : 'var(--text-muted)',
+                  boxShadow: mobileTab === 'cards' ? 'var(--shadow-card)' : 'none',
+                }}
+              >
+                Thẻ hỏi ({doneCount}/{videoQuestions.length})
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 min-h-0">{mobileTab === 'video' ? videoPane : flashcardPane}</div>
+        </div>
+      )}
 
       {/* Minimal Import YouTube + SRT Modal */}
       {importOpen && (

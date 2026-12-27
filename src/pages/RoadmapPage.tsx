@@ -40,8 +40,8 @@ export function RoadmapPage() {
     ROADMAP_LESSONS.findIndex((l) => l.id === activeLessonId),
   );
   const [walkerPos, setWalkerPos] = useState(() => ({
-    x: NODE_COORDS[activeIdx].x - 86,
-    y: NODE_COORDS[activeIdx].y - 62,
+    x: NODE_COORDS[activeIdx].x - (activeIdx % 2 === 1 ? -54 : 108),
+    y: NODE_COORDS[activeIdx].y - 68,
   }));
   const [walking, setWalking] = useState(false);
   const [jumping, setJumping] = useState(false);
@@ -91,8 +91,8 @@ export function RoadmapPage() {
   const walkToLesson = (idx: number) => {
     const lesson = ROADMAP_LESSONS[idx];
     const target = {
-      x: NODE_COORDS[idx].x - (idx % 2 === 1 ? -46 : 88),
-      y: NODE_COORDS[idx].y - 62,
+      x: NODE_COORDS[idx].x - (idx % 2 === 1 ? -54 : 108),
+      y: NODE_COORDS[idx].y - 68,
     };
     const start = { ...posRef.current };
     const dist = Math.hypot(target.x - start.x, target.y - start.y);
@@ -244,7 +244,7 @@ export function RoadmapPage() {
                     ? 'var(--sage)'
                     : 'var(--path-line)';
                 const iconColor = isActive || isDone ? '#FAF9F6' : 'var(--text-subtle)';
-                const labelX = idx % 2 === 1 ? pt.x - 42 : pt.x + 42;
+                const labelX = idx % 2 === 1 ? pt.x - 52 : pt.x + 52;
                 const textAnchor = idx % 2 === 1 ? 'end' : 'start';
 
                 return (
