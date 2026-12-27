@@ -19,11 +19,11 @@ import {
   getLessonProgress,
 } from '../lib/progress';
 
-const SVG_WIDTH = 480;
-const START_Y = 92;
-const STEP_Y = 128;
-const CENTER_X = 240;
-const AMPLITUDE_X = 92;
+const SVG_WIDTH = 560;
+const START_Y = 120;
+const STEP_Y = 132;
+const CENTER_X = 280;
+const AMPLITUDE_X = 76;
 
 type PathItem =
   | {
@@ -44,16 +44,25 @@ type PathItem =
       checkpoint: RewindCheckpointTemplate;
     };
 
+function resolveCurveSide(x: number, prevSide: 'left' | 'right'): 'left' | 'right' {
+  // Hysteresis avoids abrupt label-side flips right at inflection points near CENTER_X.
+  const dx = x - CENTER_X;
+  if (Math.abs(dx) < 26) return prevSide;
+  return dx >= 0 ? 'left' : 'right';
+}
+
 function buildEndlessPath(): { items: PathItem[]; curveD: string; svgHeight: number } {
   const items: PathItem[] = [];
   let row = 0;
+  let lastSide: 'left' | 'right' = 'left';
 
   for (let i = 0; i < CURRICULUM_LESSONS.length; i++) {
     const lesson = CURRICULUM_LESSONS[i];
     const wave = Math.sin((row * Math.PI) / 2.6 + 0.35);
     const x = Math.round(CENTER_X + wave * AMPLITUDE_X);
     const y = START_Y + row * STEP_Y;
-    const side: 'left' | 'right' = x >= CENTER_X ? 'left' : 'right';
+    const side = resolveCurveSide(x, lastSide);
+    lastSide = side;
 
     items.push({
       kind: 'lesson',
@@ -72,7 +81,8 @@ function buildEndlessPath(): { items: PathItem[]; curveD: string; svgHeight: num
         const rwWave = Math.sin((row * Math.PI) / 2.6 + 0.35);
         const rx = Math.round(CENTER_X + rwWave * AMPLITUDE_X);
         const ry = START_Y + row * STEP_Y;
-        const rSide: 'left' | 'right' = rx >= CENTER_X ? 'left' : 'right';
+        const rSide = resolveCurveSide(rx, lastSide);
+        lastSide = rSide;
         items.push({
           kind: 'rewind',
           key: checkpoint.id,
@@ -139,11 +149,10 @@ export function RoadmapPage() {
 
   const getWalkerTarget = (idx: number) => {
     const node = lessonNodeByIdx.get(idx) ?? items[0];
-    // Always place Bé Lữ Khách on the OPPOSITE side of the node's title label
-    // so neither the avatar nor its speech bubble can ever cover the title.
+    // Centered SVG coordinates on the opposite side of the node's title label
     return {
-      x: node.side === 'left' ? node.x + 38 : node.x - 108,
-      y: node.y - 54,
+      x: node.side === 'left' ? node.x + 84 : node.x - 84,
+      y: node.y - 14,
     };
   };
 
@@ -347,7 +356,7 @@ export function RoadmapPage() {
 
         {/* Endless Candy-Crush-style S-Curve Roadmap */}
         <div className="relative mx-auto max-w-[680px]">
-          <div className="relative mx-auto w-full max-w-[460px]">
+          <div className="relative mx-auto w-full max-w-[560px]">
             <svg
               viewBox={`0 0 ${SVG_WIDTH} ${svgHeight}`}
               className="w-full h-auto block select-none overflow-visible"
@@ -564,48 +573,57 @@ export function RoadmapPage() {
                       </div>
                     </foreignObject>
 
-                    <text
-                      x={labelX}
-                      y={item.y - 6}
-                      textAnchor={textAnchor}
-                      fontSize="14"
-                      fontWeight="600"
-                      fill="var(--text-primary)"
+                    <foreignObject
+                      x={item.side === 'left' ? Math.max(8, item.x - 46 - 208) : item.x + 46}
+                      y={item.y - 24}
+                      width={item.side === 'left' ? Math.min(208, item.x - 54) : Math.min(208, SVG_WIDTH - (item.x + 54))}
+                      height="52"
+                      style={{ pointerEvents: 'none' }}
                     >
-                      {lesson.topic}
-                    </text>
-                    <text
-                      x={labelX}
-                      y={item.y + 11}
-                      textAnchor={textAnchor}
-                      fontSize="11.5"
-                      fill={isDone ? 'var(--sage)' : 'var(--text-muted)'}
-                    >
-                      {lesson.book}: {lesson.principleCode}
-                      {isLocked ? ` · ${lesson.unlockDateDisplay}` : ''}
-                    </text>
+                      <div
+                        className={`w-full h-full flex flex-col justify-center leading-tight ${
+                          item.side === 'left' ? 'text-right items-end' : 'text-left items-start'
+                        }`}
+                      >
+                        <div
+                          className="text-[13.5px] font-semibold line-clamp-2"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {lesson.topic}
+                        </div>
+                        <div
+                          className="text-[11px] truncate max-w-full mt-0.5"
+                          style={{ color: isDone ? 'var(--sage)' : 'var(--text-muted)' }}
+                        >
+                          {lesson.book}: {lesson.principleCode}
+                          {isLocked ? ` · ${lesson.unlockDateDisplay}` : ''}
+                        </div>
+                      </div>
+                    </foreignObject>
                   </g>
                 );
               })}
             </svg>
 
-            {/* Animated SVG Pilgrim Character (always opposite the active title) */}
+            {/* Animated SVG Pilgrim Character (SVG-scaled, opposite active title, clamped bubble) */}
             {(() => {
               const activeNode = lessonNodeByIdx.get(selectedIdx) ?? items[0];
-              const bubbleAlignClass = activeNode.side === 'left' ? 'left-0' : 'right-0';
+              const bubbleAlignClass = activeNode.side === 'left' ? 'right-0' : 'left-0';
               return (
                 <div
-                  className="absolute pointer-events-auto cursor-pointer select-none z-10"
+                  className="absolute pointer-events-auto cursor-pointer select-none z-10 -translate-x-1/2 -translate-y-1/2"
                   style={{
                     left: `${(walkerPos.x / SVG_WIDTH) * 100}%`,
                     top: `${(walkerPos.y / svgHeight) * 100}%`,
-                    width: '68px',
+                    width: `${(72 / SVG_WIDTH) * 100}%`,
+                    maxWidth: '74px',
+                    minWidth: '48px',
                   }}
                   onClick={triggerJump}
                   title={`Bấm để chọc ${profile.characterName}!`}
                 >
                   <div
-                    className={`pointer-events-none absolute bottom-full mb-1 ${bubbleAlignClass} px-2.5 py-1 rounded-xl text-[11px] font-medium whitespace-nowrap text-center border`}
+                    className={`pointer-events-none absolute bottom-full mb-1 ${bubbleAlignClass} w-max max-w-[152px] px-2.5 py-1 rounded-xl text-[10.5px] leading-snug font-medium text-center border whitespace-normal`}
                     style={{
                       backgroundColor: 'var(--bg-card)',
                       borderColor: 'var(--border-subtle)',
@@ -615,7 +633,7 @@ export function RoadmapPage() {
                   >
                     {bubble}
                   </div>
-                  <PilgrimAvatar outfit={profile.outfit} size={66} walking={walking} jumping={jumping} />
+                  <PilgrimAvatar outfit={profile.outfit} size={70} walking={walking} jumping={jumping} className="w-full h-auto" />
                 </div>
               );
             })()}

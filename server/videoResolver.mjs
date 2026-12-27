@@ -277,7 +277,7 @@ export async function scanChannel(channelUrl, options = {}) {
     '--flat-playlist',
     '--dump-json',
     '--playlist-end',
-    String(Math.max(1, Math.min(500, Number(limit) || 100))),
+    String(Math.max(1, Math.min(1000, Number(limit) || 100))),
     targetUrl,
   ];
 

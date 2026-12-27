@@ -52,8 +52,7 @@ export const CURRICULUM_SOURCE_CHANNEL = 'https://www.youtube.com/@KinhThanhUngD
 export const CURRICULUM_TOTAL_LESSONS = 78;
 export const CURRICULUM_TOTAL_STAGES = 26;
 
-export const CURRICULUM_LESSONS: LessonTemplate[] = 
-[
+export const CURRICULUM_LESSONS: LessonTemplate[] = [
   {
     "index": 1,
     "id": "lesson-dia-vi-moi",
@@ -212,9 +211,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-04-luk-nt49",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "X83wKEcEwQE",
+    "youtubeUrl": "https://youtu.be/X83wKEcEwQE",
+    "vttPath": "/data/subtitles/X83wKEcEwQE.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -260,9 +259,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-05-act-nt23",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "TummCDzunxA",
+    "youtubeUrl": "https://youtu.be/TummCDzunxA",
+    "vttPath": "/data/subtitles/TummCDzunxA.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -308,9 +307,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-06-jhn-nt2",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "1Lep9EurR4c",
+    "youtubeUrl": "https://youtu.be/1Lep9EurR4c",
+    "vttPath": "/data/subtitles/1Lep9EurR4c.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -356,9 +355,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-07-jhn-nt6",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "I52oRCVqPfo",
+    "youtubeUrl": "https://youtu.be/I52oRCVqPfo",
+    "vttPath": "/data/subtitles/I52oRCVqPfo.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -404,9 +403,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-08-jhn-nt22",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "KUcQnxLhgDM",
+    "youtubeUrl": "https://youtu.be/KUcQnxLhgDM",
+    "vttPath": "/data/subtitles/KUcQnxLhgDM.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -452,9 +451,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-09-rom-nt16",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "IZhe4pHJSi4",
+    "youtubeUrl": "https://youtu.be/IZhe4pHJSi4",
+    "vttPath": "/data/subtitles/IZhe4pHJSi4.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -500,9 +499,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-10-mat-nt20",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "EdnBqhLTfQ4",
+    "youtubeUrl": "https://youtu.be/EdnBqhLTfQ4",
+    "vttPath": "/data/subtitles/EdnBqhLTfQ4.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -548,9 +547,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-11-mat-nt42",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "5krgkse3ejQ",
+    "youtubeUrl": "https://youtu.be/5krgkse3ejQ",
+    "vttPath": "/data/subtitles/5krgkse3ejQ.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -596,9 +595,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-12-2co-nt7",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "CtzBJ9vOXDY",
+    "youtubeUrl": "https://youtu.be/CtzBJ9vOXDY",
+    "vttPath": "/data/subtitles/CtzBJ9vOXDY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -644,9 +643,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-13-luk-nt30",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "FDBIeixvD4o",
+    "youtubeUrl": "https://youtu.be/FDBIeixvD4o",
+    "vttPath": "/data/subtitles/FDBIeixvD4o.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -692,9 +691,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-14-mrk-nt4",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "7CewSozmRxA",
+    "youtubeUrl": "https://youtu.be/7CewSozmRxA",
+    "vttPath": "/data/subtitles/7CewSozmRxA.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -740,9 +739,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-15-eph-nt10",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "kQV7aWD_5xk",
+    "youtubeUrl": "https://youtu.be/kQV7aWD_5xk",
+    "vttPath": "/data/subtitles/kQV7aWD_5xk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -788,9 +787,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-16-eph-nt11",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "vgf23axA3Mk",
+    "youtubeUrl": "https://youtu.be/vgf23axA3Mk",
+    "vttPath": "/data/subtitles/vgf23axA3Mk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -836,9 +835,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-17-eph-nt12",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "vL9CdirSLi0",
+    "youtubeUrl": "https://youtu.be/vL9CdirSLi0",
+    "vttPath": "/data/subtitles/vL9CdirSLi0.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -884,9 +883,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-18-eph-nt13",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "nizwOCyIn4Y",
+    "youtubeUrl": "https://youtu.be/nizwOCyIn4Y",
+    "vttPath": "/data/subtitles/nizwOCyIn4Y.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -932,9 +931,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-19-rom-nt9",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "QUrhVKkjqaE",
+    "youtubeUrl": "https://youtu.be/QUrhVKkjqaE",
+    "vttPath": "/data/subtitles/QUrhVKkjqaE.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -980,9 +979,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-20-rom-nt18",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "cBrb_lr5H5Y",
+    "youtubeUrl": "https://youtu.be/cBrb_lr5H5Y",
+    "vttPath": "/data/subtitles/cBrb_lr5H5Y.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1028,9 +1027,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-21-rom-nt19",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "F4VaijsmQCk",
+    "youtubeUrl": "https://youtu.be/F4VaijsmQCk",
+    "vttPath": "/data/subtitles/F4VaijsmQCk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1076,9 +1075,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-22-1co-nt1",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "tSJaOIORfUk",
+    "youtubeUrl": "https://youtu.be/tSJaOIORfUk",
+    "vttPath": "/data/subtitles/tSJaOIORfUk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1124,9 +1123,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-23-1co-nt4",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "7jrqjLOQo1g",
+    "youtubeUrl": "https://youtu.be/7jrqjLOQo1g",
+    "vttPath": "/data/subtitles/7jrqjLOQo1g.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1172,9 +1171,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-24-eph-nt8",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Qm1verbwXZw",
+    "youtubeUrl": "https://youtu.be/Qm1verbwXZw",
+    "vttPath": "/data/subtitles/Qm1verbwXZw.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1220,9 +1219,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-25-act-nt13",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "JlOzmjoZi44",
+    "youtubeUrl": "https://youtu.be/JlOzmjoZi44",
+    "vttPath": "/data/subtitles/JlOzmjoZi44.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1268,9 +1267,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-26-mat-nt12",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "CjYjA5BYsWk",
+    "youtubeUrl": "https://youtu.be/CjYjA5BYsWk",
+    "vttPath": "/data/subtitles/CjYjA5BYsWk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1316,9 +1315,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-27-luk-nt17",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "BIV24XewfcY",
+    "youtubeUrl": "https://youtu.be/BIV24XewfcY",
+    "vttPath": "/data/subtitles/BIV24XewfcY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1364,9 +1363,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-28-jas-nt10",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "JeSyzDUjk4o",
+    "youtubeUrl": "https://youtu.be/JeSyzDUjk4o",
+    "vttPath": "/data/subtitles/JeSyzDUjk4o.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1412,9 +1411,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-29-mat-nt14",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "6T9l_l4OyU0",
+    "youtubeUrl": "https://youtu.be/6T9l_l4OyU0",
+    "vttPath": "/data/subtitles/6T9l_l4OyU0.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1460,9 +1459,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-30-mrk-nt15",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "_LHDPEy5y3A",
+    "youtubeUrl": "https://youtu.be/_LHDPEy5y3A",
+    "vttPath": "/data/subtitles/_LHDPEy5y3A.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1508,9 +1507,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-31-luk-nt21",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Yxgr3OCApHc",
+    "youtubeUrl": "https://youtu.be/Yxgr3OCApHc",
+    "vttPath": "/data/subtitles/Yxgr3OCApHc.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1556,9 +1555,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-32-luk-nt29",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "82V4N7wNx0I",
+    "youtubeUrl": "https://youtu.be/82V4N7wNx0I",
+    "vttPath": "/data/subtitles/82V4N7wNx0I.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1604,9 +1603,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-33-act-nt1",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "LzFhEWyyrWM",
+    "youtubeUrl": "https://youtu.be/LzFhEWyyrWM",
+    "vttPath": "/data/subtitles/LzFhEWyyrWM.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1652,9 +1651,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-34-1pe-nt8",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "PImn78C3Fgk",
+    "youtubeUrl": "https://youtu.be/PImn78C3Fgk",
+    "vttPath": "/data/subtitles/PImn78C3Fgk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1700,9 +1699,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-35-1co-nt15",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "enlAAxYH-10",
+    "youtubeUrl": "https://youtu.be/enlAAxYH-10",
+    "vttPath": "/data/subtitles/enlAAxYH-10.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1748,9 +1747,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-36-act-nt34",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "z5WV1CvUSgU",
+    "youtubeUrl": "https://youtu.be/z5WV1CvUSgU",
+    "vttPath": "/data/subtitles/z5WV1CvUSgU.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1796,9 +1795,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-37-1th-nt8",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "mnnQ44Kvchg",
+    "youtubeUrl": "https://youtu.be/mnnQ44Kvchg",
+    "vttPath": "/data/subtitles/mnnQ44Kvchg.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1844,9 +1843,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-38-mat-nt16",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "CJ63kCI_cJs",
+    "youtubeUrl": "https://youtu.be/CJ63kCI_cJs",
+    "vttPath": "/data/subtitles/CJ63kCI_cJs.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1892,9 +1891,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-39-php-nt7",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "vVHLZ7IeJgY",
+    "youtubeUrl": "https://youtu.be/vVHLZ7IeJgY",
+    "vttPath": "/data/subtitles/vVHLZ7IeJgY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1940,9 +1939,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-40-mrk-nt17",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "58VIuasjigs",
+    "youtubeUrl": "https://youtu.be/58VIuasjigs",
+    "vttPath": "/data/subtitles/58VIuasjigs.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -1988,9 +1987,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-41-1pe-nt3",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Rf8IV8g1Rq4",
+    "youtubeUrl": "https://youtu.be/Rf8IV8g1Rq4",
+    "vttPath": "/data/subtitles/Rf8IV8g1Rq4.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2036,9 +2035,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-42-col-nt4",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "jrFiP9uVff0",
+    "youtubeUrl": "https://youtu.be/jrFiP9uVff0",
+    "vttPath": "/data/subtitles/jrFiP9uVff0.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2084,9 +2083,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-43-luk-nt22",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "EraA3G92VHY",
+    "youtubeUrl": "https://youtu.be/EraA3G92VHY",
+    "vttPath": "/data/subtitles/EraA3G92VHY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2132,9 +2131,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-44-luk-nt39",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "f148lJLw1as",
+    "youtubeUrl": "https://youtu.be/f148lJLw1as",
+    "vttPath": "/data/subtitles/f148lJLw1as.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2180,9 +2179,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-45-luk-nt40",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "8emKiO_vA-w",
+    "youtubeUrl": "https://youtu.be/8emKiO_vA-w",
+    "vttPath": "/data/subtitles/8emKiO_vA-w.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2228,9 +2227,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-46-1jn-nt16",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "iBRQ-v-Yf4A",
+    "youtubeUrl": "https://youtu.be/iBRQ-v-Yf4A",
+    "vttPath": "/data/subtitles/iBRQ-v-Yf4A.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2276,9 +2275,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-47-jhn-nt15",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "jzCQ3kptI8U",
+    "youtubeUrl": "https://youtu.be/jzCQ3kptI8U",
+    "vttPath": "/data/subtitles/jzCQ3kptI8U.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2324,9 +2323,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-48-col-nt8",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "wQtRm26Vbck",
+    "youtubeUrl": "https://youtu.be/wQtRm26Vbck",
+    "vttPath": "/data/subtitles/wQtRm26Vbck.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2372,9 +2371,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-49-mat-nt5",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "kV7fQk8KVU8",
+    "youtubeUrl": "https://youtu.be/kV7fQk8KVU8",
+    "vttPath": "/data/subtitles/kV7fQk8KVU8.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2420,9 +2419,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-50-mat-nt10",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "MIW7DYU40Ds",
+    "youtubeUrl": "https://youtu.be/MIW7DYU40Ds",
+    "vttPath": "/data/subtitles/MIW7DYU40Ds.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2468,9 +2467,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-51-1co-nt26",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "MiNSIHIbU7U",
+    "youtubeUrl": "https://youtu.be/MiNSIHIbU7U",
+    "vttPath": "/data/subtitles/MiNSIHIbU7U.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2516,9 +2515,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-52-1co-nt27",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "nsr3DhQGNTI",
+    "youtubeUrl": "https://youtu.be/nsr3DhQGNTI",
+    "vttPath": "/data/subtitles/nsr3DhQGNTI.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2564,9 +2563,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-53-2co-nt19",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "aFgp3--a7Tc",
+    "youtubeUrl": "https://youtu.be/aFgp3--a7Tc",
+    "vttPath": "/data/subtitles/aFgp3--a7Tc.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2612,9 +2611,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-54-1pe-nt11",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "rzmzTUoy8xY",
+    "youtubeUrl": "https://youtu.be/rzmzTUoy8xY",
+    "vttPath": "/data/subtitles/rzmzTUoy8xY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2660,9 +2659,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-55-mat-nt13",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Gts4u54JRNM",
+    "youtubeUrl": "https://youtu.be/Gts4u54JRNM",
+    "vttPath": "/data/subtitles/Gts4u54JRNM.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2708,9 +2707,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-56-rom-nt24",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "hAtTnYjqqg0",
+    "youtubeUrl": "https://youtu.be/hAtTnYjqqg0",
+    "vttPath": "/data/subtitles/hAtTnYjqqg0.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2756,9 +2755,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-57-1th-nt11",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "mAUPnL-StKU",
+    "youtubeUrl": "https://youtu.be/mAUPnL-StKU",
+    "vttPath": "/data/subtitles/mAUPnL-StKU.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2804,9 +2803,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-58-1co-nt32",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "U8TasZmNuWo",
+    "youtubeUrl": "https://youtu.be/U8TasZmNuWo",
+    "vttPath": "/data/subtitles/U8TasZmNuWo.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2852,9 +2851,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-59-2co-nt13",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "gdCLpv9spMQ",
+    "youtubeUrl": "https://youtu.be/gdCLpv9spMQ",
+    "vttPath": "/data/subtitles/gdCLpv9spMQ.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2900,9 +2899,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-60-2co-nt16",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Ai4aFCYEGvc",
+    "youtubeUrl": "https://youtu.be/Ai4aFCYEGvc",
+    "vttPath": "/data/subtitles/Ai4aFCYEGvc.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2948,9 +2947,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-61-2ti-nt8",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "CYeFcdnvFyI",
+    "youtubeUrl": "https://youtu.be/CYeFcdnvFyI",
+    "vttPath": "/data/subtitles/CYeFcdnvFyI.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -2996,9 +2995,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-62-col-nt6",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "JbosmdobTOY",
+    "youtubeUrl": "https://youtu.be/JbosmdobTOY",
+    "vttPath": "/data/subtitles/JbosmdobTOY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3044,9 +3043,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-63-1co-nt6",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "-v47_V-sSxQ",
+    "youtubeUrl": "https://youtu.be/-v47_V-sSxQ",
+    "vttPath": "/data/subtitles/-v47_V-sSxQ.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3092,9 +3091,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-64-1pe-nt4",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "BtNeNFIIBzk",
+    "youtubeUrl": "https://youtu.be/BtNeNFIIBzk",
+    "vttPath": "/data/subtitles/BtNeNFIIBzk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3140,9 +3139,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-65-jas-nt5",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Aj7YuY1Z4fM",
+    "youtubeUrl": "https://youtu.be/Aj7YuY1Z4fM",
+    "vttPath": "/data/subtitles/Aj7YuY1Z4fM.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3188,9 +3187,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-66-1ti-nt15",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "j-oqaaanZT4",
+    "youtubeUrl": "https://youtu.be/j-oqaaanZT4",
+    "vttPath": "/data/subtitles/j-oqaaanZT4.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3236,9 +3235,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-67-heb-nt20",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "hvb7DVtvH7c",
+    "youtubeUrl": "https://youtu.be/hvb7DVtvH7c",
+    "vttPath": "/data/subtitles/hvb7DVtvH7c.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3284,9 +3283,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-68-luk-nt35",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "N-VPHuerMJk",
+    "youtubeUrl": "https://youtu.be/N-VPHuerMJk",
+    "vttPath": "/data/subtitles/N-VPHuerMJk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3332,9 +3331,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-69-rom-nt17",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "DqmUnTUqCKY",
+    "youtubeUrl": "https://youtu.be/DqmUnTUqCKY",
+    "vttPath": "/data/subtitles/DqmUnTUqCKY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3380,9 +3379,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-70-rom-nt15",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "G5Kruz9pbpM",
+    "youtubeUrl": "https://youtu.be/G5Kruz9pbpM",
+    "vttPath": "/data/subtitles/G5Kruz9pbpM.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3428,9 +3427,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-71-rom-nt3",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "LvYR_Zt3PRk",
+    "youtubeUrl": "https://youtu.be/LvYR_Zt3PRk",
+    "vttPath": "/data/subtitles/LvYR_Zt3PRk.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3476,9 +3475,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-72-luk-nt2",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "Q50n2ATvQCA",
+    "youtubeUrl": "https://youtu.be/Q50n2ATvQCA",
+    "vttPath": "/data/subtitles/Q50n2ATvQCA.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3524,9 +3523,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-73-luk-nt10",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "98EamSF9nTA",
+    "youtubeUrl": "https://youtu.be/98EamSF9nTA",
+    "vttPath": "/data/subtitles/98EamSF9nTA.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3572,9 +3571,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-74-2co-nt18",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "XpWbpeRZAb4",
+    "youtubeUrl": "https://youtu.be/XpWbpeRZAb4",
+    "vttPath": "/data/subtitles/XpWbpeRZAb4.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3620,9 +3619,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-75-eph-nt15",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "tSFVCa04bnI",
+    "youtubeUrl": "https://youtu.be/tSFVCa04bnI",
+    "vttPath": "/data/subtitles/tSFVCa04bnI.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3668,9 +3667,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-76-2ti-nt9",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "NkrwaTAiw9Q",
+    "youtubeUrl": "https://youtu.be/NkrwaTAiw9Q",
+    "vttPath": "/data/subtitles/NkrwaTAiw9Q.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3716,9 +3715,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-77-jhn-nt40",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "ltNCzy6X6yM",
+    "youtubeUrl": "https://youtu.be/ltNCzy6X6yM",
+    "vttPath": "/data/subtitles/ltNCzy6X6yM.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
@@ -3764,9 +3763,9 @@ export const CURRICULUM_LESSONS: LessonTemplate[] =
     "chapterId": null,
     "passageRef": null,
     "videoId": "vid-78-tit-nt6",
-    "youtubeId": null,
-    "youtubeUrl": null,
-    "vttPath": null,
+    "youtubeId": "laedJbPZ7aY",
+    "youtubeUrl": "https://youtu.be/laedJbPZ7aY",
+    "vttPath": "/data/subtitles/laedJbPZ7aY.vi.vtt",
     "status": "draft",
     "studyQuestionSlots": [
       {
