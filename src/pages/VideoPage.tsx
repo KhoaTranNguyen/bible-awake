@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Pause, Play, Plus, X } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Pause, Play, Plus, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
-import { VIDEO_LESSONS } from '../data/seedData';
+import { VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
 import {
   extractYouTubeId,
@@ -44,6 +45,7 @@ interface YTPlayer {
 }
 
 export function VideoPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const {
     subtitleMode,
@@ -53,6 +55,11 @@ export function VideoPage() {
     setActiveVideoId,
     addCustomVideo,
     markVideoCompleted,
+    videoAnswers,
+    updateVideoAnswerText,
+    activeVideoQuestionId,
+    setActiveVideoQuestionId,
+    setActiveChapterId,
   } = useAppStore();
 
   const allVideos = useMemo(() => [...customVideos, ...VIDEO_LESSONS], [customVideos]);
@@ -65,6 +72,28 @@ export function VideoPage() {
   }, [searchParams, allVideos, setActiveVideoId]);
 
   const video = allVideos.find((v) => v.id === activeVideoId) ?? allVideos[0];
+
+  const videoQuestions = useMemo(() => {
+    const list = VIDEO_QUESTIONS.filter((q) => q.videoId === video.id);
+    if (list.length > 0) return list;
+    return [
+      {
+        id: `vq-custom-${video.id}-1`,
+        videoId: video.id,
+        refLabel: 'Video · 1',
+        prompt: 'Điều gì ấn tượng nhất với bạn trong video bài học này?',
+      },
+    ];
+  }, [video.id]);
+
+  const activeQIdx = Math.max(
+    0,
+    videoQuestions.findIndex((q) => q.id === activeVideoQuestionId),
+  );
+  const activeQuestion = videoQuestions[activeQIdx] ?? videoQuestions[0];
+  const doneCount = videoQuestions.filter(
+    (q) => (videoAnswers[q.id] ?? '').trim().length > 0,
+  ).length;
 
   const enrichedCues = useMemo(
     () =>
@@ -81,14 +110,16 @@ export function VideoPage() {
   const lineRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const userScrolledAtRef = useRef(0);
   const rafRef = useRef<number | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
 
-  const [currentTime, setCurrentTime] = useState(16.2);
+  const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hoveringCC, setHoveringCC] = useState(false);
   const [showResumePill, setShowResumePill] = useState(false);
+  const [savedState, setSavedState] = useState<'saved' | 'saving'>('saved');
+  const [mobileTab, setMobileTab] = useState<'video' | 'cards'>('video');
   const [importOpen, setImportOpen] = useState(false);
 
-  // Import form state
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
   const [srtInput, setSrtInput] = useState('');
@@ -124,7 +155,6 @@ export function VideoPage() {
         events: {
           onStateChange: (e) => {
             setIsPlaying(e.data === window.YT?.PlayerState.PLAYING);
-            // YT.PlayerState.ENDED === 0 -> auto-mark video completed!
             if (e.data === 0) {
               markVideoCompleted(video.id);
             }
@@ -161,9 +191,8 @@ export function VideoPage() {
         playerRef.current = null;
       }
     };
-  }, [video.youtubeId]);
+  }, [video.youtubeId, video.id, markVideoCompleted]);
 
-  // Real-time rAF sync loop (falls back cleanly when user previews caption animation)
   useEffect(() => {
     if (!isPlaying) return;
     let lastLocal = performance.now();
@@ -190,27 +219,25 @@ export function VideoPage() {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying]);
+  }, [isPlaying, video.id, video.durationSec, markVideoCompleted]);
 
-  // Determine active cue index
-  const activeIdx = useMemo(() => {
+  const activeCueIdx = useMemo(() => {
     const idx = enrichedCues.findIndex((c) => currentTime >= c.start && currentTime <= c.end);
     if (idx !== -1) return idx;
     const next = enrichedCues.findIndex((c) => c.start > currentTime);
     return next === -1 ? enrichedCues.length - 1 : Math.max(0, next - 1);
   }, [enrichedCues, currentTime]);
 
-  // Smart auto-scroll respecting user scrolling
   useEffect(() => {
     const container = ccContainerRef.current;
-    const activeCue = enrichedCues[activeIdx];
+    const activeCue = enrichedCues[activeCueIdx];
     const lineEl = activeCue ? lineRefs.current[activeCue.id] : null;
     if (!container || !lineEl) return;
     if (Date.now() - userScrolledAtRef.current < 5000) return;
 
     const targetTop = lineEl.offsetTop - container.clientHeight * 0.34;
     container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
-  }, [activeIdx, enrichedCues]);
+  }, [activeCueIdx, enrichedCues]);
 
   const handleSeek = (cue: SubtitleCue) => {
     setCurrentTime(cue.start + 0.05);
@@ -227,7 +254,7 @@ export function VideoPage() {
   const resumeSync = () => {
     userScrolledAtRef.current = 0;
     setShowResumePill(false);
-    const activeCue = enrichedCues[activeIdx];
+    const activeCue = enrichedCues[activeCueIdx];
     const lineEl = activeCue ? lineRefs.current[activeCue.id] : null;
     const container = ccContainerRef.current;
     if (container && lineEl) {
@@ -244,6 +271,19 @@ export function VideoPage() {
     );
   };
 
+  const handleAnswerChange = (id: string, value: string) => {
+    updateVideoAnswerText(id, value);
+    setSavedState('saving');
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => setSavedState('saved'), 420);
+  };
+
+  const goToCard = (idx: number) => {
+    const clamped = Math.max(0, Math.min(videoQuestions.length - 1, idx));
+    const q = videoQuestions[clamped];
+    if (q) setActiveVideoQuestionId(q.id);
+  };
+
   const handleImportSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const ytId = extractYouTubeId(urlInput);
@@ -252,14 +292,14 @@ export function VideoPage() {
       return;
     }
     const parsed = srtInput.trim() ? parseSrtOrVtt(srtInput) : [];
-    const fallbackCues = VIDEO_LESSONS[0].cues;
     addCustomVideo({
       id: `custom-${Date.now()}`,
       youtubeId: ytId,
       title: titleInput.trim() || 'Video học Kinh Thánh',
       reference: 'Tự nhập',
+      chapterId: video.chapterId,
       durationSec: 420,
-      cues: parsed.length > 0 ? parsed : fallbackCues,
+      cues: parsed.length > 0 ? parsed : VIDEO_LESSONS[0].cues,
     });
     setImportOpen(false);
     setUrlInput('');
@@ -268,25 +308,369 @@ export function VideoPage() {
     setImportError('');
   };
 
-  const progressRatio = Math.min(100, (currentTime / Math.max(1, enrichedCues[enrichedCues.length - 1]?.end ?? 60)) * 100);
+  const progressRatio = Math.min(
+    100,
+    (currentTime / Math.max(1, enrichedCues[enrichedCues.length - 1]?.end ?? 60)) * 100,
+  );
+  const currentAns = videoAnswers[activeQuestion.id] ?? '';
+  const isCardAnswered = currentAns.trim().length > 0;
+
+  // LEFT PANE: Tactile Stacked Flashcard Deck (matching /study)
+  const flashcardPane = (
+    <div
+      className="h-full overflow-y-auto px-6 sm:px-9 md:px-11 py-8 sm:py-10 flex flex-col justify-center"
+      style={{ backgroundColor: 'var(--bg-panel)' }}
+    >
+      <div className="w-full max-w-[450px] mx-auto space-y-5">
+        {/* Progress Header */}
+        <div className="flex items-center justify-between gap-3">
+          <span
+            className="font-mono-ref text-[11px] font-medium tracking-[0.12em] uppercase"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Thẻ {activeQIdx + 1} / {videoQuestions.length}
+          </span>
+
+          <div className="flex items-center gap-1.5 flex-1 max-w-[120px]">
+            {videoQuestions.map((q, idx) => {
+              const answered = (videoAnswers[q.id] ?? '').trim().length > 0;
+              const isCurrent = idx === activeQIdx;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => goToCard(idx)}
+                  aria-label={`Chuyển tới thẻ ${idx + 1}`}
+                  className="h-1.5 flex-1 rounded-full transition-all cursor-pointer"
+                  style={{
+                    backgroundColor: isCurrent
+                      ? 'var(--accent)'
+                      : answered
+                        ? 'var(--sage)'
+                        : 'var(--border-subtle)',
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <span
+            className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap"
+            style={{
+              backgroundColor:
+                doneCount === videoQuestions.length ? 'var(--sage-soft)' : 'var(--bg-card)',
+              color: doneCount === videoQuestions.length ? 'var(--sage)' : 'var(--text-muted)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            {doneCount}/{videoQuestions.length} hoàn thành
+          </span>
+        </div>
+
+        {/* Stacked Physical Deck */}
+        <div className="relative pt-1 pb-4">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-4 top-3 bottom-0 rounded-3xl border"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              opacity: 0.45,
+              transform: 'rotate(-1.5deg)',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-2 top-2 bottom-2 rounded-3xl border"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              opacity: 0.72,
+              transform: 'rotate(1deg)',
+            }}
+          />
+
+          <article
+            key={activeQuestion.id}
+            className="relative rounded-3xl border-[1.5px] p-6 sm:p-7 space-y-5"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: '0 4px 0 var(--border-subtle), 0 14px 32px rgba(31,30,26,0.05)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="font-mono-ref text-[11px] font-medium px-2.5 py-1 rounded-full"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                {activeQuestion.refLabel}
+              </span>
+              <span
+                className="w-6 h-6 rounded-full flex items-center justify-center border transition-colors"
+                style={{
+                  backgroundColor: isCardAnswered ? 'var(--sage-soft)' : 'transparent',
+                  borderColor: isCardAnswered ? 'var(--sage)' : 'var(--border-subtle)',
+                  color: isCardAnswered ? 'var(--sage)' : 'var(--text-subtle)',
+                }}
+              >
+                <Check size={13} strokeWidth={2.5} />
+              </span>
+            </div>
+
+            <h2
+              className="font-serif-bible text-[20px] sm:text-[21px] leading-[1.45] font-semibold"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {activeQuestion.prompt}
+            </h2>
+
+            <div
+              className="rounded-2xl border p-3.5 space-y-2"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <textarea
+                value={currentAns}
+                onChange={(e) => handleAnswerChange(activeQuestion.id, e.target.value)}
+                rows={4}
+                placeholder="Ghi lại điều Chúa nhắc nhở bạn qua video..."
+                className="w-full resize-none bg-transparent outline-none text-[14.5px] leading-[1.68] placeholder:italic"
+                style={{ color: 'var(--text-primary)' }}
+              />
+              <div
+                className="flex items-center justify-between gap-2 pt-1.5 border-t text-[11.5px]"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-subtle)' }}
+              >
+                <span>{video.reference}</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: savedState === 'saving' ? 'var(--accent)' : 'var(--sage)' }}
+                  />
+                  {savedState === 'saving' ? 'Đang lưu' : 'Đã lưu'}
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        {/* Deck Navigation */}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={activeQIdx === 0}
+            onClick={() => goToCard(activeQIdx - 1)}
+            className="tactile-pill inline-flex items-center gap-1.5 text-[13px] font-medium px-4 py-2 rounded-full cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            <ArrowLeft size={14} strokeWidth={2} />
+            Thẻ trước
+          </button>
+
+          {activeQIdx < videoQuestions.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => goToCard(activeQIdx + 1)}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+            >
+              Thẻ tiếp
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveChapterId(video.chapterId);
+                navigate(`/study?chapter=${video.chapterId}`);
+              }}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+            >
+              <BookOpen size={13} strokeWidth={2} />
+              Về trang đọc
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  // RIGHT PANE: Full-bleed 16:9 YouTube Player + Animated CC
+  const videoPane = (
+    <div
+      className="h-full overflow-y-auto px-4 sm:px-7 md:px-9 py-5 sm:py-7 flex flex-col"
+      style={{ backgroundColor: 'var(--bg-canvas)' }}
+    >
+      <section className="shrink-0">
+        <div
+          className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div ref={playerHostRef} className="yt-player-host absolute inset-0 w-full h-full" />
+        </div>
+
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono-ref text-[10.5px] uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
+              {video.reference}
+            </p>
+            <h1
+              className="font-serif-bible text-lg sm:text-xl font-semibold tracking-tight leading-snug"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {video.title}
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isPlaying) {
+                playerRef.current?.pauseVideo();
+                setIsPlaying(false);
+              } else {
+                playerRef.current?.playVideo();
+                setIsPlaying(true);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer shrink-0 hover:opacity-80"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+              backgroundColor: 'var(--bg-card)',
+            }}
+          >
+            {isPlaying ? <Pause size={12} /> : <Play size={12} />}
+            <span className="font-mono-ref">{formatTimestamp(currentTime)}</span>
+          </button>
+        </div>
+
+        <div className="mt-3 h-[2px] w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border-subtle)' }}>
+          <div
+            className="h-full transition-all duration-150"
+            style={{ width: `${progressRatio}%`, backgroundColor: 'var(--accent)' }}
+          />
+        </div>
+      </section>
+
+      {/* Animated CC Stage below video */}
+      <section className="relative mt-4 flex-1 min-h-[210px]">
+        <div
+          ref={ccContainerRef}
+          onScroll={handleUserScroll}
+          onMouseEnter={() => setHoveringCC(true)}
+          onMouseLeave={() => setHoveringCC(false)}
+          className="cc-edge-mask h-[240px] md:h-[260px] overflow-y-auto px-1 sm:px-3 py-10 space-y-5 scroll-smooth"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          {enrichedCues.map((cue, idx) => {
+            const dist = Math.abs(idx - activeCueIdx);
+            const isActive = dist === 0;
+            const blurPx = hoveringCC ? 0 : dist === 0 ? 0 : dist === 1 ? 1.2 : dist === 2 ? 2.4 : 3.6;
+            const opacity = hoveringCC ? (isActive ? 1 : 0.62) : dist === 0 ? 1 : dist === 1 ? 0.44 : dist === 2 ? 0.24 : 0.14;
+
+            return (
+              <button
+                key={cue.id}
+                ref={(el) => {
+                  lineRefs.current[cue.id] = el;
+                }}
+                type="button"
+                onClick={() => handleSeek(cue)}
+                className="cc-blur-line w-full text-left flex items-baseline gap-3 cursor-pointer transition-all duration-300"
+                style={{
+                  opacity,
+                  filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
+                  transform: isActive ? 'scale(1.01)' : 'scale(0.99)',
+                  transformOrigin: 'left center',
+                }}
+              >
+                <span
+                  className="font-mono-ref text-[11px] shrink-0 hidden sm:inline-block w-10"
+                  style={{ color: isActive ? 'var(--accent)' : 'var(--text-subtle)' }}
+                >
+                  {formatTimestamp(cue.start)}
+                </span>
+
+                <div className="flex-1">
+                  {subtitleMode !== 'en' && (
+                    <p
+                      className="text-[18px] sm:text-[20px] leading-[1.42] font-semibold tracking-tight"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {isActive && cue.wordsVi
+                        ? cue.wordsVi.map((w, wi) => {
+                            const isPast = currentTime >= w.end;
+                            const isFuture = currentTime <= w.start;
+                            const pct = isPast
+                              ? 100
+                              : isFuture
+                                ? 0
+                                : ((currentTime - w.start) / Math.max(0.05, w.end - w.start)) * 100;
+                            return (
+                              <span
+                                key={wi}
+                                className={`karaoke-word mr-[0.26em] ${isPast ? 'is-past' : isFuture ? 'is-future' : ''}`}
+                                style={
+                                  !isPast && !isFuture
+                                    ? ({ '--word-progress': `${pct.toFixed(1)}%` } as React.CSSProperties)
+                                    : undefined
+                                }
+                              >
+                                {w.text}
+                              </span>
+                            );
+                          })
+                        : cue.vi}
+                    </p>
+                  )}
+
+                  {subtitleMode === 'en' && (
+                    <p
+                      className="text-[18px] sm:text-[20px] leading-[1.42] font-semibold tracking-tight"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {cue.en ?? cue.vi}
+                    </p>
+                  )}
+
+                  {subtitleMode === 'bilingual' && cue.en && (
+                    <p
+                      className="text-[13px] italic mt-1 leading-relaxed"
+                      style={{ color: isActive ? 'var(--text-muted)' : 'var(--text-subtle)' }}
+                    >
+                      {cue.en}
+                    </p>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {showResumePill && (
+          <button
+            type="button"
+            onClick={resumeSync}
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[12px] px-3.5 py-1.5 rounded-full border cursor-pointer backdrop-blur-md"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--accent)',
+              boxShadow: 'var(--shadow-card)',
+            }}
+          >
+            ↓ Quay lại đoạn đang phát
+          </button>
+        )}
+      </section>
+    </div>
+  );
 
   return (
-    <div className="cinema-surface min-h-screen flex flex-col relative overflow-x-hidden">
-      {/* Ultra-subtle Ambient Cinema Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div
-          className="absolute -top-24 left-1/2 -translate-x-1/2 w-[780px] h-[420px] rounded-full blur-[110px]"
-          style={{ background: 'radial-gradient(circle, rgba(201,164,107,0.16), transparent 70%)' }}
-        />
-        <div
-          className="absolute top-32 right-10 w-[440px] h-[340px] rounded-full blur-[110px]"
-          style={{ background: 'radial-gradient(circle, rgba(76,101,123,0.14), transparent 70%)' }}
-        />
-      </div>
-
+    <div className="cinema-surface h-screen flex flex-col overflow-hidden">
       <TopNav
         rightSlot={
           <div className="flex items-center gap-2">
@@ -304,7 +688,7 @@ export function VideoPage() {
             <button
               type="button"
               onClick={cycleSubtitleMode}
-              className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full border cursor-pointer whitespace-nowrap transition-colors"
+              className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full border cursor-pointer whitespace-nowrap"
               style={{
                 backgroundColor: 'var(--bg-card)',
                 borderColor: 'var(--border-subtle)',
@@ -318,191 +702,60 @@ export function VideoPage() {
         }
       />
 
-      <main className="relative z-10 flex-1 w-full max-w-[920px] mx-auto px-3 sm:px-6 pt-3 sm:pt-6 pb-20 md:pb-10 flex flex-col">
-        {/* 16:9 YouTube Player Frame (sticky on phone while thumb-scrolling CC) */}
-        <section
-          className="sticky top-12 z-20 md:static pt-1 pb-2 md:p-0"
-          style={{ backgroundColor: 'var(--bg-canvas)' }}
+      {/* Desktop Split-Pane: LEFT = Flashcards, RIGHT = Video + Animated CC */}
+      <div className="hidden md:flex flex-1 min-h-0">
+        <PanelGroup direction="horizontal" autoSaveId="bible-video-split">
+          <Panel defaultSize={44} minSize={30}>
+            {flashcardPane}
+          </Panel>
+          <PanelResizeHandle
+            className="w-[1px] transition-colors hover:w-[3px] cursor-col-resize"
+            style={{ backgroundColor: 'var(--border-subtle)' }}
+          />
+          <Panel defaultSize={56} minSize={38}>
+            {videoPane}
+          </Panel>
+        </PanelGroup>
+      </div>
+
+      {/* Mobile Top Segmented Switch */}
+      <div className="flex md:hidden flex-1 min-h-0 flex-col pb-14">
+        <div
+          className="px-4 py-2 border-b shrink-0"
+          style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
         >
           <div
-            className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
-            style={{ borderColor: 'var(--border-subtle)' }}
+            className="grid grid-cols-2 p-1 rounded-full text-[12.5px] font-semibold"
+            style={{ backgroundColor: 'var(--bg-panel)' }}
           >
-            <div ref={playerHostRef} className="yt-player-host absolute inset-0 w-full h-full" />
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <h1
-              className="font-serif-bible text-xl sm:text-2xl font-medium tracking-tight"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {video.title}
-            </h1>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isPlaying) {
-                    playerRef.current?.pauseVideo();
-                    setIsPlaying(false);
-                  } else {
-                    playerRef.current?.playVideo();
-                    setIsPlaying(true);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer transition-colors hover:opacity-80"
-                style={{
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                  backgroundColor: 'var(--bg-card)',
-                }}
-              >
-                {isPlaying ? <Pause size={12} /> : <Play size={12} />}
-                <span className="font-mono-ref">{formatTimestamp(currentTime)}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Ultra-thin accent scrub preview bar */}
-          <div className="mt-3 h-[2px] w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border-subtle)' }}>
-            <div
-              className="h-full transition-all duration-150"
-              style={{ width: `${progressRatio}%`, backgroundColor: 'var(--accent)' }}
-            />
-          </div>
-        </section>
-
-        {/* Apple Music-grade Animated CC Stage */}
-        <section className="relative mt-6 flex-1 min-h-[280px]">
-          <div
-            ref={ccContainerRef}
-            onScroll={handleUserScroll}
-            onMouseEnter={() => setHoveringCC(true)}
-            onMouseLeave={() => setHoveringCC(false)}
-            className="cc-edge-mask h-[52vh] min-h-[260px] md:h-[330px] overflow-y-auto px-2 sm:px-6 py-12 sm:py-16 space-y-5 sm:space-y-6 scroll-smooth"
-            style={{ scrollbarWidth: 'none' }}
-          >
-            {enrichedCues.map((cue, idx) => {
-              const dist = Math.abs(idx - activeIdx);
-              const isActive = dist === 0;
-              const blurPx = hoveringCC
-                ? 0
-                : dist === 0
-                  ? 0
-                  : dist === 1
-                    ? 1.2
-                    : dist === 2
-                      ? 2.6
-                      : 4;
-              const opacity = hoveringCC
-                ? isActive
-                  ? 1
-                  : 0.62
-                : dist === 0
-                  ? 1
-                  : dist === 1
-                    ? 0.42
-                    : dist === 2
-                      ? 0.22
-                      : 0.14;
-
-              return (
-                <button
-                  key={cue.id}
-                  ref={(el) => {
-                    lineRefs.current[cue.id] = el;
-                  }}
-                  type="button"
-                  onClick={() => handleSeek(cue)}
-                  className="cc-blur-line w-full text-left flex items-baseline gap-4 cursor-pointer transition-all duration-300"
-                  style={{
-                    opacity,
-                    filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                    transform: isActive ? 'scale(1.015)' : 'scale(0.99)',
-                    transformOrigin: 'left center',
-                  }}
-                >
-                  <span
-                    className="font-mono-ref text-[11px] shrink-0 hidden sm:inline-block w-11"
-                    style={{ color: isActive ? 'var(--accent)' : 'var(--text-subtle)' }}
-                  >
-                    {formatTimestamp(cue.start)}
-                  </span>
-
-                  <div className="flex-1 max-w-[46ch]">
-                    {subtitleMode !== 'en' && (
-                      <p
-                        className="text-[21px] sm:text-[25px] leading-[1.42] font-semibold tracking-tight"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {isActive && cue.wordsVi
-                          ? cue.wordsVi.map((w, wi) => {
-                              const isPast = currentTime >= w.end;
-                              const isFuture = currentTime <= w.start;
-                              const pct = isPast
-                                ? 100
-                                : isFuture
-                                  ? 0
-                                  : ((currentTime - w.start) / Math.max(0.05, w.end - w.start)) * 100;
-                              return (
-                                <span
-                                  key={wi}
-                                  className={`karaoke-word mr-[0.28em] ${isPast ? 'is-past' : isFuture ? 'is-future' : ''}`}
-                                  style={
-                                    !isPast && !isFuture
-                                      ? ({ '--word-progress': `${pct.toFixed(1)}%` } as React.CSSProperties)
-                                      : undefined
-                                  }
-                                >
-                                  {w.text}
-                                </span>
-                              );
-                            })
-                          : cue.vi}
-                      </p>
-                    )}
-
-                    {subtitleMode === 'en' && (
-                      <p
-                        className="text-[21px] sm:text-[24px] leading-[1.42] font-semibold tracking-tight"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {cue.en ?? cue.vi}
-                      </p>
-                    )}
-
-                    {subtitleMode === 'bilingual' && cue.en && (
-                      <p
-                        className="text-[14px] sm:text-[15px] italic mt-1.5 leading-relaxed"
-                        style={{ color: isActive ? 'var(--text-muted)' : 'var(--text-subtle)' }}
-                      >
-                        {cue.en}
-                      </p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {showResumePill && (
             <button
               type="button"
-              onClick={resumeSync}
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[12px] px-3.5 py-1.5 rounded-full border cursor-pointer backdrop-blur-md transition-opacity"
+              onClick={() => setMobileTab('video')}
+              className="py-1.5 rounded-full transition-colors cursor-pointer"
               style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--accent)',
-                boxShadow: 'var(--shadow-card)',
+                backgroundColor: mobileTab === 'video' ? 'var(--bg-card)' : 'transparent',
+                color: mobileTab === 'video' ? 'var(--text-primary)' : 'var(--text-muted)',
+                boxShadow: mobileTab === 'video' ? 'var(--shadow-card)' : 'none',
               }}
             >
-              ↓ Quay lại đoạn đang phát
+              Video &amp; CC
             </button>
-          )}
-        </section>
-      </main>
+            <button
+              type="button"
+              onClick={() => setMobileTab('cards')}
+              className="py-1.5 rounded-full transition-colors cursor-pointer"
+              style={{
+                backgroundColor: mobileTab === 'cards' ? 'var(--bg-card)' : 'transparent',
+                color: mobileTab === 'cards' ? 'var(--accent)' : 'var(--text-muted)',
+                boxShadow: mobileTab === 'cards' ? 'var(--shadow-card)' : 'none',
+              }}
+            >
+              Thẻ hỏi ({doneCount}/{videoQuestions.length})
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 min-h-0">{mobileTab === 'video' ? videoPane : flashcardPane}</div>
+      </div>
 
       {/* Minimal Import YouTube + SRT Modal */}
       {importOpen && (
@@ -513,7 +766,11 @@ export function VideoPage() {
           <form
             onSubmit={handleImportSubmit}
             className="w-full max-w-md rounded-2xl border p-6 space-y-4"
-            style={{ backgroundColor: '#1A1916', borderColor: '#2C2A25', color: '#E8E3D9' }}
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
           >
             <div className="flex items-center justify-between">
               <h2 className="font-serif-bible text-lg font-semibold">Thêm video &amp; phụ đề</h2>
@@ -528,56 +785,67 @@ export function VideoPage() {
             </div>
 
             <label className="block space-y-1">
-              <span className="text-xs" style={{ color: '#9E978B' }}>Đường dẫn YouTube hoặc Video ID</span>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Đường dẫn YouTube hoặc Video ID</span>
               <input
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 placeholder="https://youtube.com/watch?v=..."
                 className="w-full px-3 py-2 text-sm rounded-xl border outline-none"
-                style={{ backgroundColor: '#121210', borderColor: '#2C2A25', color: '#E8E3D9' }}
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs" style={{ color: '#9E978B' }}>Tiêu đề bài học</span>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Tiêu đề bài học</span>
               <input
                 type="text"
                 value={titleInput}
                 onChange={(e) => setTitleInput(e.target.value)}
-                placeholder="Ví dụ: Tổng quan Giăng 4"
+                placeholder="Ví dụ: Tổng quan Rô-ma 10"
                 className="w-full px-3 py-2 text-sm rounded-xl border outline-none"
-                style={{ backgroundColor: '#121210', borderColor: '#2C2A25', color: '#E8E3D9' }}
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="text-xs" style={{ color: '#9E978B' }}>Dán nội dung .SRT hoặc .VTT (tùy chọn)</span>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Dán nội dung .SRT hoặc .VTT (tùy chọn)</span>
               <textarea
                 rows={4}
                 value={srtInput}
                 onChange={(e) => setSrtInput(e.target.value)}
                 placeholder="00:00:01,000 --> 00:00:04,000&#10;Nội dung phụ đề..."
                 className="w-full px-3 py-2 text-xs font-mono-ref rounded-xl border outline-none resize-none"
-                style={{ backgroundColor: '#121210', borderColor: '#2C2A25', color: '#E8E3D9' }}
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
               />
             </label>
 
-            {importError && <p className="text-xs text-red-400">{importError}</p>}
+            {importError && <p className="text-xs text-red-500">{importError}</p>}
 
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
                 className="text-xs px-3.5 py-2 rounded-xl cursor-pointer"
-                style={{ color: '#9E978B' }}
+                style={{ color: 'var(--text-muted)' }}
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
-                style={{ backgroundColor: '#C9A46B', color: '#121210' }}
+                className="tactile-btn text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
               >
                 Mở video
               </button>

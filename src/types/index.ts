@@ -11,8 +11,8 @@ export interface BibleVerse {
 }
 
 export interface BibleChapter {
-  id: string; // e.g. 'john-3'
-  book: string; // e.g. 'Giăng'
+  id: string; // e.g. 'rom-10'
+  book: string; // e.g. 'Rô-ma'
   chapter: number;
   title: string;
   verses: BibleVerse[];
@@ -30,8 +30,16 @@ export interface VerseCitation {
 export interface StudyQuestion {
   id: string;
   chapterId: string;
-  refLabel: string; // e.g. '3:16'
+  refLabel: string; // e.g. '10:9–10'
   linkedVerses: number[];
+  prompt: string;
+}
+
+export interface VideoQuestion {
+  id: string;
+  videoId: string;
+  refLabel: string; // e.g. 'Video · 1'
+  timestampSec?: number;
   prompt: string;
 }
 
@@ -44,12 +52,10 @@ export interface StudyAnswer {
 export interface RoadmapLesson {
   id: string;
   index: number;
-  title: string;
-  subtitle: string;
-  type: 'study' | 'video';
-  chapterId?: string;
-  videoId?: string;
-  route: string;
+  title: string; // Chủ đề: Địa Vị Mới
+  subtitle: string; // Nguyên tắc: Rô-ma · Đoạn 10
+  chapterId: string;
+  videoId: string;
   quip: string;
 }
 
@@ -74,6 +80,7 @@ export interface VideoLesson {
   youtubeId: string;
   title: string;
   reference: string;
+  chapterId: string;
   durationSec: number;
   cues: SubtitleCue[];
 }

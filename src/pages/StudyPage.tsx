@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Play, Plus, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
-import { BIBLE_CHAPTERS, STUDY_QUESTIONS } from '../data/seedData';
+import { BIBLE_CHAPTERS, ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
 import {
   extractMentionToken,
@@ -13,6 +13,7 @@ import {
 import type { BibleVerse } from '../types';
 
 export function StudyPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     translation,
@@ -21,6 +22,7 @@ export function StudyPage() {
     setActiveChapterId,
     activeQuestionId,
     setActiveQuestionId,
+    setActiveVideoId,
     highlights,
     toggleHighlight,
     answers,
@@ -526,15 +528,33 @@ export function StudyPage() {
             })}
           </div>
 
-          <button
-            type="button"
-            disabled={activeIdx >= chapterQuestions.length - 1}
-            onClick={() => goToCard(activeIdx + 1)}
-            className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Thẻ tiếp
-            <ArrowRight size={14} strokeWidth={2} />
-          </button>
+          {activeIdx < chapterQuestions.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => goToCard(activeIdx + 1)}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+            >
+              Thẻ tiếp
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                const lesson = ROADMAP_LESSONS.find((l) => l.chapterId === chapter.id);
+                if (lesson) {
+                  setActiveVideoId(lesson.videoId);
+                  navigate(`/video?id=${lesson.videoId}`);
+                } else {
+                  navigate('/video');
+                }
+              }}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+            >
+              <Play size={13} strokeWidth={2.2} />
+              Xem video
+            </button>
+          )}
         </div>
       </div>
     </div>

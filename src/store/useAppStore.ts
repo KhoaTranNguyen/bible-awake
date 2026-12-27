@@ -39,6 +39,8 @@ interface AppState {
   completedVideoIds: string[];
   highlights: Record<string, boolean>; // key: `${chapterId}:${verse}`
   answers: Record<string, StudyAnswer>;
+  videoAnswers: Record<string, string>;
+  activeVideoQuestionId: string;
   profile: UserProfile;
   activity: ActivityDay[];
   customVideos: VideoLesson[];
@@ -56,6 +58,8 @@ interface AppState {
   updateAnswerText: (questionId: string, text: string) => void;
   addCitation: (questionId: string, citation: VerseCitation) => void;
   removeCitation: (questionId: string, citationId: string) => void;
+  updateVideoAnswerText: (questionId: string, text: string) => void;
+  setActiveVideoQuestionId: (id: string) => void;
   updateProfile: (partial: Partial<UserProfile>) => void;
   cycleOutfit: () => void;
   addCustomVideo: (video: VideoLesson) => void;
@@ -70,29 +74,16 @@ export const useAppStore = create<AppState>()(
       theme: 'light',
       translation: 'parallel',
       subtitleMode: 'bilingual',
-      activeChapterId: 'john-3',
-      activeQuestionId: 'q-john3-2',
-      activeLessonId: 'john-3-study',
-      completedVideoIds: ['john-overview'],
+      activeChapterId: 'rom-10',
+      activeQuestionId: 'q-rom10-1',
+      activeLessonId: 'lesson-dia-vi-moi',
+      completedVideoIds: [],
       highlights: {
-        'john-3:16': true,
+        'rom-10:9': true,
       },
-      answers: {
-        'q-john3-2': {
-          text: 'Tình yêu của Ngài không chỉ dừng ở lời nói hay sự thương xót từ xa, mà là sự hiến dâng trọn vẹn và đắt giá nhất — trao ban chính Con yêu dấu để mở lại con đường sự sống cho nhân loại.',
-          citations: [
-            {
-              id: 'seed-cite-john3-16',
-              chapterId: 'john-3',
-              book: 'Giăng',
-              chapter: 3,
-              verse: 16,
-              text: 'Vì Đức Chúa Trời yêu thương thế gian, đến nỗi đã ban Con một của Ngài…',
-            },
-          ],
-          updatedAt: Date.now(),
-        },
-      },
+      answers: {},
+      videoAnswers: {},
+      activeVideoQuestionId: 'vq-rom10-1',
       profile: {
         characterName: 'Bé Lữ Khách',
         displayName: 'Khoa Nguyễn',
@@ -172,6 +163,14 @@ export const useAppStore = create<AppState>()(
             },
           };
         }),
+      updateVideoAnswerText: (questionId, text) =>
+        set((s) => ({
+          videoAnswers: {
+            ...s.videoAnswers,
+            [questionId]: text,
+          },
+        })),
+      setActiveVideoQuestionId: (activeVideoQuestionId) => set({ activeVideoQuestionId }),
       updateProfile: (partial) => set((s) => ({ profile: { ...s.profile, ...partial } })),
       cycleOutfit: () =>
         set((s) => {
@@ -186,6 +185,6 @@ export const useAppStore = create<AppState>()(
         })),
       setActiveVideoId: (activeVideoId) => set({ activeVideoId }),
     }),
-    { name: 'bible-study-app-v1' },
+    { name: 'bible-study-app-v2' },
   ),
 );

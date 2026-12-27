@@ -3,8 +3,9 @@ import type { RoadmapLesson, StudyAnswer } from '../types';
 
 export interface LessonProgress {
   completed: boolean;
-  doneCount: number;
-  totalCount: number;
+  studyDone: number;
+  studyTotal: number;
+  videoDone: boolean;
   label: string;
 }
 
@@ -13,28 +14,22 @@ export function getLessonProgress(
   answers: Record<string, StudyAnswer>,
   completedVideoIds: string[],
 ): LessonProgress {
-  if (lesson.type === 'video') {
-    const done = Boolean(lesson.videoId && completedVideoIds.includes(lesson.videoId));
-    return {
-      completed: done,
-      doneCount: done ? 1 : 0,
-      totalCount: 1,
-      label: done ? 'Đã xem xong video' : 'Xem hết video để hoàn thành',
-    };
-  }
-
   const questions = STUDY_QUESTIONS.filter((q) => q.chapterId === lesson.chapterId);
-  const totalCount = questions.length;
-  const doneCount = questions.filter((q) => (answers[q.id]?.text ?? '').trim().length > 0).length;
-  const completed = totalCount > 0 && doneCount === totalCount;
+  const studyTotal = questions.length;
+  const studyDone = questions.filter((q) => (answers[q.id]?.text ?? '').trim().length > 0).length;
+  const videoDone = completedVideoIds.includes(lesson.videoId);
+  const completed = studyTotal > 0 && studyDone === studyTotal && videoDone;
+
+  const label = completed
+    ? 'Đã hoàn thành trọn vẹn 3 bước'
+    : `Thẻ hỏi ${studyDone}/${studyTotal} · Video ${videoDone ? 'đã xem' : 'chưa xem'}`;
 
   return {
     completed,
-    doneCount,
-    totalCount,
-    label: completed
-      ? `Đã hoàn thành ${doneCount}/${totalCount} thẻ`
-      : `Hoàn thành ${doneCount}/${totalCount} câu hỏi`,
+    studyDone,
+    studyTotal,
+    videoDone,
+    label,
   };
 }
 
