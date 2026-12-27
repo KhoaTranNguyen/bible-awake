@@ -47,7 +47,7 @@ const KIND_META: Record<
   },
   cloze: {
     label: 'Điền từ khóa',
-    hint: 'Người học chạm từ khóa điền vào chỗ trống {{0}}, {{1}} trong câu KT.',
+    hint: 'Dán câu Kinh Thánh bên trên, rồi chạm trực tiếp vào từ muốn ẩn để tạo chỗ trống.',
     autoTagStudy: 'Quan sát · Neo câu gốc',
     autoTagVideo: 'Giải nghĩa · Từ khóa',
     icon: TextCursorInput,
@@ -242,8 +242,25 @@ export function QuestionBuilder({
                   <textarea
                     rows={2}
                     value={q.prompt}
-                    onChange={(e) => updateAt(qi, { prompt: e.target.value })}
-                    placeholder="Nhập câu hỏi tại đây..."
+                    onChange={(e) => {
+                      const nextPrompt = e.target.value;
+                      if (q.kind === 'cloze') {
+                        // Reset tapped blank indices if the sentence text changes
+                        updateAt(qi, {
+                          prompt: nextPrompt,
+                          clozeSelectedIndices: [],
+                          clozeTemplate: nextPrompt,
+                          clozeBlanks: [],
+                        });
+                      } else {
+                        updateAt(qi, { prompt: nextPrompt });
+                      }
+                    }}
+                    placeholder={
+                      q.kind === 'cloze'
+                        ? 'Dán nguyên câu Kinh Thánh vào đây (vd: Đức Chúa Jêsus Christ hôm qua, ngày nay...)'
+                        : 'Nhập câu hỏi tại đây...'
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border text-[13.5px] font-medium outline-none resize-none"
                     style={{
                       backgroundColor: 'var(--bg-panel)',
@@ -359,11 +376,144 @@ export function QuestionBuilder({
                   </div>
                 )}
 
-                {q.kind === 'cloze' && (
-                  <p className="text-[12px] italic px-1" style={{ color: 'var(--text-muted)' }}>
-                    Mẹo: viết câu Kinh Thánh với <code>{'{{0}}'}</code>, <code>{'{{1}}'}</code> ngay trong ô câu hỏi trên (hoặc ghi đáp án từ khóa ở ô ghi chú bên dưới).
-                  </p>
-                )}
+                {q.kind === 'cloze' && (() => {
+                  const tokens = q.prompt.trim() ? q.prompt.trim().split(/\s+/) : [];
+                  const selected = [...(q.clozeSelectedIndices ?? [])].sort((a, b) => a - b);
+                  const selectedSet = new Set(selected);
+
+                  const toggleToken = (ti: number) => {
+                    const nextSet = new Set(selectedSet);
+                    if (nextSet.has(ti)) {
+                      nextSet.delete(ti);
+                    } else {
+                      nextSet.add(ti);
+                    }
+                    const nextIndices = Array.from(nextSet).sort((a, b) => a - b);
+                    let blankIdx = 0;
+                    const blanks: string[] = [];
+                    const template = tokens
+                      .map((tok, i) => {
+                        if (nextSet.has(i)) {
+                          const clean = tok.replace(/[.,;:!?“”"'()]/g, '');
+                          const punct = tok.slice(clean.length);
+                          blanks.push(clean || tok);
+                          return `{{${blankIdx++}}}${punct}`;
+                        }
+                        return tok;
+                      })
+                      .join(' ');
+                    updateAt(qi, {
+                      clozeSelectedIndices: nextIndices,
+                      clozeTemplate: template,
+                      clozeBlanks: blanks,
+                    });
+                  };
+
+                  return (
+                    <div className="space-y-3">
+                      {tokens.length === 0 ? (
+                        <p className="text-[12px] italic px-1" style={{ color: 'var(--text-subtle)' }}>
+                          Gõ hoặc dán câu Kinh Thánh vào ô trên để bắt đầu chọn từ cần ẩn.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="space-y-1.5">
+                            <span
+                              className="text-[11px] font-semibold block"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              Chạm vào từ muốn ẩn (bấm lại để bỏ chọn):
+                            </span>
+                            <div
+                              className="flex flex-wrap gap-1.5 p-3 rounded-xl border"
+                              style={{
+                                backgroundColor: 'var(--bg-canvas)',
+                                borderColor: 'var(--border-subtle)',
+                              }}
+                            >
+                              {tokens.map((tok, ti) => {
+                                const isBlank = selectedSet.has(ti);
+                                return (
+                                  <button
+                                    key={`${ti}-${tok}`}
+                                    type="button"
+                                    onClick={() => toggleToken(ti)}
+                                    className="px-2 py-1 rounded-lg border text-[12.5px] cursor-pointer transition-colors"
+                                    style={{
+                                      backgroundColor: isBlank ? 'var(--accent)' : 'var(--bg-panel)',
+                                      borderColor: isBlank ? 'var(--accent)' : 'var(--border-subtle)',
+                                      color: isBlank ? '#FAF9F6' : 'var(--text-primary)',
+                                      fontWeight: isBlank ? 600 : 400,
+                                    }}
+                                  >
+                                    {tok}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Live Learner Preview */}
+                          <div
+                            className="px-3.5 py-2.5 rounded-xl border-l-[3px] text-[12.5px] leading-relaxed"
+                            style={{
+                              backgroundColor: 'var(--bg-quote)',
+                              borderColor: 'var(--accent)',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            <span
+                              className="text-[10px] font-mono-ref uppercase tracking-[0.14em] block mb-1"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              Xem trước giao diện học viên
+                            </span>
+                            {tokens.map((tok, ti) =>
+                              selectedSet.has(ti) ? (
+                                <span
+                                  key={`pv-${ti}`}
+                                  className="inline-block mx-0.5 px-2.5 border-b-2 border-dashed font-mono-ref text-[11px]"
+                                  style={{
+                                    borderColor: 'var(--accent)',
+                                    color: 'var(--accent)',
+                                  }}
+                                >
+                                  ____
+                                </span>
+                              ) : (
+                                <span key={`pv-${ti}`}>{tok} </span>
+                              ),
+                            )}
+                          </div>
+
+                          {/* Optional Distractor Words */}
+                          <label className="block space-y-1">
+                            <span
+                              className="text-[11px] font-semibold"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              Từ nhiễu gợi ý thêm (ngăn cách bằng dấu phẩy, tùy chọn)
+                            </span>
+                            <input
+                              type="text"
+                              value={q.clozeDistractors ?? ''}
+                              onChange={(e) =>
+                                updateAt(qi, { clozeDistractors: e.target.value })
+                              }
+                              placeholder="vd: cầu, mắt, tri thức"
+                              className="w-full px-3 py-1.5 rounded-lg border text-[12px] outline-none"
+                              style={{
+                                backgroundColor: 'var(--bg-canvas)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-primary)',
+                              }}
+                            />
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Optional explanation / insight */}
                 <input

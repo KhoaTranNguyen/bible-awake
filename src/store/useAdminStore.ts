@@ -16,6 +16,10 @@ export interface EditableQuestionDraft {
   prompt: string;
   insight: string;
   options: QuestionOption[];
+  clozeTemplate?: string;
+  clozeBlanks?: string[];
+  clozeDistractors?: string;
+  clozeSelectedIndices?: number[];
 }
 
 export interface LessonDraftOverride {
