@@ -4,7 +4,7 @@ export const OUTFIT_PALETTES: Record<
   OutfitId,
   { name: string; cloak: string; scarf: string; trim: string; book: string }
 > = {
-  sage: { name: 'Xanh sage', cloak: '#5E7A61', scarf: '#7C5C38', trim: '#D9CFC1', book: '#7C5C38' },
+  sage: { name: 'Xanh rêu', cloak: '#5E7A61', scarf: '#7C5C38', trim: '#D9CFC1', book: '#7C5C38' },
   bronze: { name: 'Nâu đồng', cloak: '#7C5C38', scarf: '#5E7A61', trim: '#EFE8DE', book: '#4A6274' },
   indigo: { name: 'Xanh chàm', cloak: '#4A6274', scarf: '#C9A46B', trim: '#E8E3D9', book: '#7C5C38' },
   linen: { name: 'Be ấm', cloak: '#C4B199', scarf: '#5E7A61', trim: '#7C5C38', book: '#5E7A61' },

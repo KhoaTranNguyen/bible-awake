@@ -130,7 +130,7 @@ export function InteractiveQuestionCard({
               key={i}
               type="button"
               onClick={() => clearBlank(idx)}
-              title={filledWord ? 'Chạm để gỡ từ này' : 'Chạm chip bên dưới để điền'}
+              title={filledWord ? 'Chạm để gỡ từ này' : 'Chạm từ bên dưới để điền'}
               className="inline-flex items-center justify-center min-w-[78px] px-2.5 py-0.5 mx-1 rounded-lg border border-b-2 text-[16px] font-ui font-semibold align-baseline cursor-pointer transition-all"
               style={{
                 backgroundColor: filledWord
@@ -208,7 +208,7 @@ export function InteractiveQuestionCard({
             ) : evaluation.status === 'reflection' ? (
               <Clock size={10} strokeWidth={2.2} />
             ) : null}
-            {evaluation.status === 'reflection' ? 'Chờ chấm' : evaluation.label}
+            {evaluation.status === 'reflection' ? 'Chờ phản hồi' : evaluation.label}
           </span>
         ) : (
           <span
@@ -218,7 +218,7 @@ export function InteractiveQuestionCard({
               borderColor: answered ? 'var(--accent)' : 'var(--border-subtle)',
               color: answered ? 'var(--accent)' : 'var(--text-subtle)',
             }}
-            title={answered ? 'Đã ghi nhận lựa chọn' : 'Chưa trả lời'}
+            title={answered ? 'Đã chọn' : 'Chưa trả lời'}
           >
             <Check size={13} strokeWidth={2.5} />
           </span>
@@ -407,7 +407,7 @@ export function InteractiveQuestionCard({
             <Lightbulb size={15} className="shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
             <div>
               <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Ghi chú IBS:{' '}
+                Ghi chú đọc hiểu:{' '}
               </span>
               <span style={{ color: 'var(--text-muted)' }}>{question.insight}</span>
             </div>
@@ -441,7 +441,7 @@ export function InteractiveQuestionCard({
                 }}
               >
                 <p className="text-[11px] font-medium mb-1" style={{ color: 'var(--text-subtle)' }}>
-                  Gợi ý giúp nhìn lại từ khóa, không đưa thẳng đáp án
+                  Thử để ý từ khóa trong đoạn nhé:
                 </p>
                 <p>{question.insight}</p>
               </div>
@@ -530,7 +530,7 @@ export function InteractiveQuestionCard({
             className="flex items-center justify-between gap-2 pt-1.5 border-t text-[11.5px]"
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-subtle)' }}
           >
-            <span>{readOnly ? 'Câu tự luận chờ chấm điểm thủ công' : (mentionGuide ?? '1–3 câu là đủ')}</span>
+            <span>{readOnly ? 'Tụi mình sẽ xem và phản hồi sớm' : (mentionGuide ?? '1–3 câu là đủ')}</span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="w-1.5 h-1.5 rounded-full"

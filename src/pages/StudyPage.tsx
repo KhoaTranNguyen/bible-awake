@@ -229,7 +229,7 @@ export function StudyPage() {
                 {translation !== 'en' && (
                   <p
                     onClick={() => toggleHighlight(chapter.id, v.verse)}
-                    title="Bấm để highlight câu này"
+                    title="Bấm để đánh dấu câu này"
                     className="font-serif-bible text-[19px] leading-[1.75] cursor-pointer transition-colors"
                     style={{ color: 'var(--text-primary)' }}
                   >
@@ -448,7 +448,7 @@ export function StudyPage() {
               title="Hoàn thành tất cả thẻ câu hỏi để mở khóa Video"
             >
               <Lock size={12} strokeWidth={2} />
-              Còn {chapterQuestions.length - doneCount} thẻ để mở Video
+              Còn {chapterQuestions.length - doneCount} thẻ nữa
             </button>
           ) : isChapterLocked ? (
             <button
@@ -465,7 +465,7 @@ export function StudyPage() {
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
               <Play size={13} strokeWidth={2.2} />
-              Tiếp: Xem video
+              Xem video
             </button>
           ) : (
             <button
@@ -476,7 +476,7 @@ export function StudyPage() {
               }}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
-              Xem kết quả
+              Xem tổng kết
               <ArrowRight size={14} strokeWidth={2} />
             </button>
           )}
@@ -491,9 +491,9 @@ export function StudyPage() {
       refPrefix={chapter.book}
       questions={chapterQuestions}
       answers={answers}
-      primaryActionLabel="Tiếp: Xem video"
+      primaryActionLabel="Xem video"
       primaryActionIcon={<Play size={13} strokeWidth={2.2} />}
-      reflectionNote="Câu tự luận Quan sát này sẽ được chấm điểm thủ công và mang sang trang Video làm cầu nối."
+      reflectionNote="Câu trả lời đã lưu. Tụi mình sẽ xem và phản hồi sớm — bạn cũng sẽ gặp lại ý này ở phần Video."
       onFocusQuestion={(q) => {
         const verses = (q as StudyQuestion).linkedVerses ?? [];
         const firstVerse = verses[0];

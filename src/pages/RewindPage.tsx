@@ -147,7 +147,7 @@ export function RewindPage() {
             className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap"
             style={{ color: 'var(--accent)', backgroundColor: 'var(--accent-soft)' }}
           >
-            Rewind · {step + 1}/5
+            Nhìn lại · {step + 1}/5
           </span>
         }
       />
@@ -210,7 +210,7 @@ export function RewindPage() {
                   className="font-mono-ref text-[10.5px] uppercase tracking-[0.18em]"
                   style={{ color: 'var(--accent)' }}
                 >
-                  Rewind · Chặng 1
+                  Nhìn lại · Chặng 1
                 </p>
                 <h1
                   className="font-serif-bible text-3xl font-semibold leading-tight"
@@ -475,7 +475,7 @@ export function RewindPage() {
                 <div className="pt-3 border-t flex flex-col items-center gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
                   <PilgrimAvatar outfit={profile.outfit} size={68} />
                   <p className="text-[11.5px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                    {profile.characterName} · Địa Vị → Giao Ước → Đời Sống
+                    {profile.characterName} · Địa Vị Mới → Giao Ước Mới → Sống Đổi Mới
                   </p>
                 </div>
               </div>
@@ -539,7 +539,7 @@ export function RewindPage() {
                 className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-5 py-2.5 rounded-full cursor-pointer"
               >
                 <Bookmark size={14} strokeWidth={2} />
-                Cất vào hành trang &amp; về Lộ trình
+                Lưu &amp; về lộ trình
               </button>
             )}
           </div>

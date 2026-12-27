@@ -26,7 +26,7 @@ export function StudyResultsView({
   answers,
   primaryActionLabel,
   primaryActionIcon,
-  reflectionNote = 'Câu tự luận sẽ được chấm điểm thủ công bởi nhóm hướng dẫn.',
+  reflectionNote = 'Câu trả lời đã lưu. Tụi mình sẽ xem và phản hồi sớm.',
   onFocusQuestion,
   onPrimaryAction,
 }: StudyResultsViewProps) {
@@ -193,7 +193,7 @@ export function StudyResultsView({
                 style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
               >
                 <Clock size={10} />
-                Chờ chấm thủ công
+                Chờ phản hồi
               </span>
             </div>
             <p style={{ color: 'var(--text-primary)' }}>{ans?.text}</p>
@@ -205,7 +205,7 @@ export function StudyResultsView({
             className="text-[13px] leading-relaxed pt-2 border-t"
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
           >
-            <strong style={{ color: 'var(--text-primary)' }}>Ghi chú IBS: </strong>
+            <strong style={{ color: 'var(--text-primary)' }}>Ghi chú đọc hiểu: </strong>
             {q.insight}
           </p>
         )}
@@ -244,7 +244,7 @@ export function StudyResultsView({
             >
               {gradedCount > 0 ? `${correctCount}/${gradedCount} khớp ý` : ''}
               {gradedCount > 0 && reflectionCount > 0 ? ' · ' : ''}
-              {reflectionCount > 0 ? `${reflectionCount} chờ chấm` : ''}
+              {reflectionCount > 0 ? `${reflectionCount} chờ phản hồi` : ''}
             </h2>
           </div>
 
@@ -311,7 +311,7 @@ export function StudyResultsView({
                       ? 'Đúng'
                       : ev.status === 'review'
                         ? 'Xem lại'
-                        : 'Chờ chấm'
+                        : 'Chờ phản hồi'
                     : '…'}
                 </span>
               </motion.button>
@@ -379,7 +379,7 @@ export function StudyResultsView({
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <span className="text-[12px]" style={{ color: 'var(--text-subtle)' }}>
-            Câu trả lời đã được lưu cố định
+            Đã nộp bài · Chỉ xem lại
           </span>
 
           <button

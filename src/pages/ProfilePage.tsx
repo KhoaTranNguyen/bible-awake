@@ -8,7 +8,7 @@ import { ROADMAP_LESSONS } from '../data/seedData';
 import { countCompletedLessons } from '../lib/progress';
 
 const QUIPS = [
-  'Hôm nay đọc Giăng 3 nhé! 😆',
+  'Hôm nay đọc tiếp bài đang học nhé! 😆',
   'Chưa đọc mà đòi ngủ hả?',
   'Đèn lồng sáng lắm rồi nè ✨',
   'Học 1 chút vui cả ngày!',
@@ -114,7 +114,7 @@ export function ProfilePage() {
               <div
                 onClick={triggerPoke}
                 className="cursor-pointer select-none"
-                title="Bấm vào nhân vật để xem phản ứng!"
+                title="Chạm nhẹ vào mình đi!"
               >
                 <PilgrimAvatar outfit={profile.outfit} size={172} jumping={jumping} />
               </div>
@@ -146,7 +146,7 @@ export function ProfilePage() {
                 className="inline-flex items-center gap-1.5 font-mono-ref text-[11px] px-3 py-1 rounded-full"
                 style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
               >
-                Đang tại {activeLesson.title} · Áo {outfitInfo.name.toLowerCase()}
+                Đang học {activeLesson.title}
               </p>
             </div>
           </section>

@@ -465,7 +465,7 @@ export function VideoPage() {
             bridgeNote={
               activeQIdx === 0 && observationAnswer
                 ? {
-                    promptLabel: 'Từ bước Quan sát (/study)',
+                    promptLabel: 'Câu hỏi bạn viết ở bước Quan sát',
                     text: observationAnswer.text,
                     citations: observationAnswer.citations,
                   }
@@ -494,7 +494,7 @@ export function VideoPage() {
               style={{ color: 'var(--text-primary)' }}
             >
               <ArrowLeft size={14} strokeWidth={2} />
-              Trang đọc
+              Đọc lại đoạn
             </button>
           ) : (
             <button
@@ -550,7 +550,7 @@ export function VideoPage() {
               }}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
-              Xem kết quả
+              Xem tổng kết
               <ArrowRight size={14} strokeWidth={2} />
             </button>
           )}
@@ -577,7 +577,7 @@ export function VideoPage() {
             style={{ color: 'var(--text-muted)' }}
           >
             <ArrowLeft size={14} strokeWidth={1.9} />
-            Quay lại trang đọc ({video.reference.split('·')[1]?.trim() || 'Kinh Thánh'})
+            {video.reference.split('·')[1]?.trim() || 'Đọc lại đoạn'}
           </button>
         </div>
 
@@ -751,9 +751,9 @@ export function VideoPage() {
       title="Tổng kết bài học Video"
       questions={videoQuestions}
       answers={videoAnswers}
-      primaryActionLabel="Quay về lộ trình"
+      primaryActionLabel="Về lộ trình"
       primaryActionIcon={<ArrowRight size={14} strokeWidth={2} />}
-      reflectionNote="Câu tự luận trong bài học này sẽ được chúng mình chấm điểm thủ công."
+      reflectionNote="Câu trả lời đã lưu. Tụi mình sẽ xem và phản hồi sớm."
       onPrimaryAction={() => navigate('/')}
     />
   ) : (
@@ -992,7 +992,7 @@ export function VideoPage() {
             </div>
 
             <label className="block space-y-1">
-              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Đường dẫn YouTube hoặc Video ID</span>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Link YouTube hoặc mã video</span>
               <input
                 type="text"
                 value={urlInput}

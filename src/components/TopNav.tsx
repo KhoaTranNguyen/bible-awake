@@ -26,7 +26,7 @@ export function TopNav({ rightSlot }: TopNavProps) {
   const isVideoLocked = !getLessonProgress(currentLesson, answers, completedVideoIds).videoUnlocked;
 
   const ThemeIcon = theme === 'dark' ? Sun : theme === 'sepia' ? BookOpen : Moon;
-  const themeLabel = theme === 'light' ? 'Sáng' : theme === 'sepia' ? 'Sepia' : 'Tối';
+  const themeLabel = theme === 'light' ? 'Sáng' : theme === 'sepia' ? 'Giấy cũ' : 'Tối';
 
   return (
     <header
