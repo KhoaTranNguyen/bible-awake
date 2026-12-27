@@ -125,9 +125,8 @@ export function AdminPage() {
     [customStages],
   );
 
-  // Default to Stage Accordion List; clicking any lesson opens the 2-column Editor popup
+  // Default to Stage Accordion List; clicking any lesson switches to the 2-column Editor tab
   const [viewMode, setViewMode] = useState<AdminViewMode>('stages');
-  const [editorPopupOpen, setEditorPopupOpen] = useState(false);
   const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true });
   const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id ?? '');
   const [tab, setTab] = useState<EditorTab>('info');
@@ -160,16 +159,15 @@ export function AdminPage() {
   }, [lessons, allCheckpoints]);
 
   useEffect(() => {
-    if (!editorPopupOpen && editingRewindStage === null) return;
+    if (editingRewindStage === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setEditorPopupOpen(false);
         setEditingRewindStage(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editorPopupOpen, editingRewindStage]);
+  }, [editingRewindStage]);
 
   const filteredStages = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -192,12 +190,12 @@ export function AdminPage() {
       .filter((s) => s.stageLessons.length > 0 || (!q && ownerFilter === 'all' && statusFilter === 'all'));
   }, [allCheckpoints, lessons, search, stageFilter, ownerFilter, statusFilter]);
 
-  const handleSelectLesson = (lesson: MergedAdminLesson, openPopup = false) => {
+  const handleSelectLesson = (lesson: MergedAdminLesson, switchToEditor = false) => {
     setSelectedId(lesson.id);
     setVideoUrlDraft(lesson.youtubeUrl ?? '');
     setResolveErr(null);
     setResolveMsg(null);
-    if (openPopup) setEditorPopupOpen(true);
+    if (switchToEditor) setViewMode('editor');
   };
 
   useEffect(() => {
@@ -221,7 +219,7 @@ export function AdminPage() {
     setSelectedId(created.id);
     setVideoUrlDraft('');
     setTab('info');
-    setEditorPopupOpen(true);
+    setViewMode('editor');
   };
 
   const handleResolveVideo = async () => {
@@ -640,7 +638,6 @@ export function AdminPage() {
                                       const fallbackId =
                                         lessons.find((l) => l.stage !== checkpoint.stage)?.id ?? '';
                                       setSelectedId(fallbackId);
-                                      setEditorPopupOpen(false);
                                     }
                                     deleteCustomStage(checkpoint.stage);
                                   }
@@ -680,61 +677,8 @@ export function AdminPage() {
           </section>
         )}
 
-        {(viewMode === 'editor' || editorPopupOpen) && (
-        <div
-          className={
-            viewMode === 'stages'
-              ? 'fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-[2px]'
-              : ''
-          }
-          onClick={(e) => {
-            if (viewMode === 'stages' && e.target === e.currentTarget) {
-              setEditorPopupOpen(false);
-            }
-          }}
-        >
-        <div
-          className={
-            viewMode === 'stages'
-              ? 'w-full max-w-[1260px] max-h-[92vh] overflow-y-auto rounded-3xl border p-4 sm:p-6'
-              : ''
-          }
-          style={
-            viewMode === 'stages'
-              ? {
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-subtle)',
-                  boxShadow: 'var(--shadow-popover)',
-                }
-              : undefined
-          }
-        >
-        {viewMode === 'stages' && (
-          <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div>
-              <p className="font-mono-ref text-[10.5px] uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
-                Trình soạn 2 cột · Chế độ popup
-              </p>
-              <h2 className="font-serif-bible text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Chỉnh sửa bài {selectedLesson.index}: {selectedLesson.topic}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => setEditorPopupOpen(false)}
-              title="Đóng (Esc)"
-              aria-label="Đóng trình soạn bài"
-              className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer hover:opacity-75"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <X size={15} strokeWidth={2.2} />
-            </button>
-          </div>
-        )}
+        {viewMode === 'editor' && (
+        <>
         {/* Filter Bar */}
         <div
           className="rounded-2xl border p-3 mb-5 flex flex-wrap items-center gap-2.5"
@@ -967,7 +911,6 @@ export function AdminPage() {
                         const fallbackId = lessons.find((l) => l.id !== selectedLesson.id)?.id ?? '';
                         deleteCustomLesson(selectedLesson.id);
                         setSelectedId(fallbackId);
-                        setEditorPopupOpen(false);
                       }
                     }}
                     title="Xóa bài mới tạo"
@@ -1483,8 +1426,7 @@ export function AdminPage() {
             )}
           </section>
         </div>
-        </div>
-        </div>
+        </>
         )}
 
         {/* Rewind Checkpoint Manual Editor Modal */}
