@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
@@ -131,11 +132,29 @@ export function AdminPage() {
     [customStages],
   );
 
-  // Default to Stage Accordion List; clicking any lesson switches to the 2-column Editor tab
-  const [viewMode, setViewMode] = useState<AdminViewMode>('stages');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialView: AdminViewMode =
+    searchParams.get('view') === 'editor' ? 'editor' : 'stages';
+  const initialTabParam = searchParams.get('tab');
+  const initialTab: EditorTab =
+    initialTabParam === 'video' || initialTabParam === 'questions' ? initialTabParam : 'info';
+  const initialLessonId = searchParams.get('lesson') ?? lessons[0]?.id ?? '';
+
+  // Persist active viewMode, selectedId, and editor tab in URL so reload keeps the exact place
+  const [viewMode, setViewMode] = useState<AdminViewMode>(initialView);
   const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true });
-  const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id ?? '');
-  const [tab, setTab] = useState<EditorTab>('info');
+  const [selectedId, setSelectedId] = useState<string>(initialLessonId);
+  const [tab, setTab] = useState<EditorTab>(initialTab);
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', viewMode);
+    next.set('tab', tab);
+    if (selectedId) next.set('lesson', selectedId);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [viewMode, tab, selectedId, searchParams, setSearchParams]);
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<number>(0); // 0 = all
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all');
@@ -293,7 +312,6 @@ export function AdminPage() {
     setSelectedId(created.id);
     setVideoUrlDraft('');
     setTab('info');
-    setViewMode('editor');
   };
 
   const handleResolveVideo = async () => {
