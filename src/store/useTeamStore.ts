@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { OutfitId } from '../types';
+import { useAppStore } from './useAppStore';
 
 export type TeamRole = 'admin' | 'mod';
 
@@ -15,9 +17,12 @@ export interface TeamMember {
   name: string;
   email: string;
   role: TeamRole;
+  outfit: OutfitId;
   permissions: ModPermissions;
   addedAt: number;
 }
+
+const OUTFIT_CYCLE: OutfitId[] = ['bronze', 'sage', 'indigo', 'linen'];
 
 export const ADMIN_FULL_PERMISSIONS: ModPermissions = {
   canAddLessons: true,
@@ -39,6 +44,7 @@ const SEEDED_MEMBERS: TeamMember[] = [
     name: 'Thảo',
     email: 'thao@gmail.com',
     role: 'admin',
+    outfit: 'bronze',
     permissions: { ...ADMIN_FULL_PERMISSIONS },
     addedAt: 1,
   },
@@ -47,6 +53,7 @@ const SEEDED_MEMBERS: TeamMember[] = [
     name: 'Quân',
     email: 'quan@gmail.com',
     role: 'mod',
+    outfit: 'sage',
     permissions: { ...DEFAULT_MOD_PERMISSIONS },
     addedAt: 2,
   },
@@ -55,6 +62,7 @@ const SEEDED_MEMBERS: TeamMember[] = [
     name: 'Khoa',
     email: 'khoa@gmail.com',
     role: 'mod',
+    outfit: 'indigo',
     permissions: { ...DEFAULT_MOD_PERMISSIONS },
     addedAt: 3,
   },
@@ -63,6 +71,7 @@ const SEEDED_MEMBERS: TeamMember[] = [
     name: 'Giao',
     email: 'giao@gmail.com',
     role: 'mod',
+    outfit: 'linen',
     permissions: { ...DEFAULT_MOD_PERMISSIONS },
     addedAt: 4,
   },
@@ -86,9 +95,19 @@ export const useTeamStore = create<TeamState>()(
       currentMemberId: 'member-thao',
 
       signInAs: (memberId) => {
-        if (get().members.some((m) => m.id === memberId)) {
-          set({ currentMemberId: memberId });
-        }
+        const member = get().members.find((m) => m.id === memberId);
+        if (!member) return;
+        set({ currentMemberId: memberId });
+        useAppStore.getState().updateProfile({
+          characterName: member.name,
+          displayName: member.name,
+          email: member.email,
+          outfit: member.outfit ?? 'bronze',
+          bio:
+            member.role === 'admin'
+              ? 'Admin · Quản lý lộ trình Lời Hằng Sống'
+              : 'Mod · Biên soạn bài học Lời Hằng Sống',
+        });
       },
 
       addMod: (name, email) => {
@@ -102,11 +121,13 @@ export const useTeamStore = create<TeamState>()(
           return { ok: false, error: 'Email Gmail này đã có trong nhóm.' };
         }
 
+        const nextOutfit = OUTFIT_CYCLE[get().members.length % OUTFIT_CYCLE.length];
         const created: TeamMember = {
           id: `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: cleanName,
           email: cleanEmail,
           role: 'mod',
+          outfit: nextOutfit,
           permissions: { ...DEFAULT_MOD_PERMISSIONS },
           addedAt: Date.now(),
         };

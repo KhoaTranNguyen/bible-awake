@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Crown, Mail, Plus, ShieldCheck, Trash2, UserCheck } from 'lucide-react';
+import { PilgrimAvatar } from './PilgrimAvatar';
 import {
   useTeamStore,
   type ModPermissions,
@@ -152,30 +153,41 @@ export function TeamPermissionsPanel() {
               }}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[15px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      {m.name}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: isMemberAdmin ? 'var(--accent-soft)' : 'var(--bg-panel)',
-                        color: isMemberAdmin ? 'var(--accent)' : 'var(--text-muted)',
-                      }}
-                    >
-                      {isMemberAdmin ? <Crown size={10} /> : <UserCheck size={10} />}
-                      {isMemberAdmin ? 'Admin' : 'Mod'}
-                    </span>
-                    {isSelf && (
-                      <span className="text-[10px]" style={{ color: 'var(--sage)' }}>
-                        (Bạn)
-                      </span>
-                    )}
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center shrink-0 border"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: isMemberAdmin ? 'var(--accent)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    <PilgrimAvatar outfit={m.outfit ?? 'sage'} size={40} compact showShadow={false} />
                   </div>
-                  <p className="font-mono-ref text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
-                    {m.email}
-                  </p>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[15px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {m.name}
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: isMemberAdmin ? 'var(--accent-soft)' : 'var(--bg-panel)',
+                          color: isMemberAdmin ? 'var(--accent)' : 'var(--text-muted)',
+                        }}
+                      >
+                        {isMemberAdmin ? <Crown size={10} /> : <UserCheck size={10} />}
+                        {isMemberAdmin ? 'Admin' : 'Mod'}
+                      </span>
+                      {isSelf && (
+                        <span className="text-[10px]" style={{ color: 'var(--sage)' }}>
+                          (Bạn)
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono-ref text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                      {m.email}
+                    </p>
+                  </div>
                 </div>
 
                 {!isSelf && (
