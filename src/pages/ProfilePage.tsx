@@ -1,11 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Pencil } from 'lucide-react';
+import { ArrowRight, Bookmark, Check, Pencil } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { OUTFIT_PALETTES, PilgrimAvatar } from '../components/PilgrimAvatar';
 import { useAppStore } from '../store/useAppStore';
 import { ROADMAP_LESSONS } from '../data/seedData';
-import { countCompletedLessons } from '../lib/progress';
+import {
+  CURRICULUM_LESSONS,
+  CURRICULUM_TOTAL_LESSONS,
+  type LessonTemplate,
+} from '../data/curriculumTemplate';
+import { countCompletedLessons, getCurriculumLessonProgress } from '../lib/progress';
 
 const QUIPS = [
   'Hôm nay đọc tiếp bài đang học nhé! 😆',
@@ -15,10 +20,82 @@ const QUIPS = [
   'Áo mới đẹp quá ta ơi!',
 ];
 
+interface CalendarDay {
+  iso: string;
+  display: string;
+  month: number;
+  lesson: LessonTemplate | null;
+  status: 'rest' | 'upcoming' | 'ready' | 'done';
+}
+
+function buildCurriculumWeeks(
+  answers: ReturnType<typeof useAppStore.getState>['answers'],
+  completedVideoIds: string[],
+): { weeks: CalendarDay[][]; monthLabels: { col: number; label: string }[] } {
+  const byDate = new Map<string, LessonTemplate>();
+  for (const lesson of CURRICULUM_LESSONS) {
+    byDate.set(lesson.unlockDate, lesson);
+  }
+
+  // Span Monday 2027-01-04 through Sunday 2027-07-25 (29 weeks)
+  const start = new Date(2027, 0, 4);
+  const end = new Date(2027, 6, 25);
+  const weeks: CalendarDay[][] = [];
+  const monthLabels: { col: number; label: string }[] = [];
+  let lastMonth = -1;
+
+  const cursor = new Date(start);
+  let col = 0;
+  while (cursor <= end) {
+    const week: CalendarDay[] = [];
+    const firstMonth = cursor.getMonth() + 1;
+    if (firstMonth !== lastMonth) {
+      monthLabels.push({ col, label: `T${firstMonth}` });
+      lastMonth = firstMonth;
+    }
+
+    for (let d = 0; d < 7; d++) {
+      const y = cursor.getFullYear();
+      const m = cursor.getMonth() + 1;
+      const day = cursor.getDate();
+      const iso = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const display = `${String(day).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+      const lesson = byDate.get(iso) ?? null;
+
+      let status: CalendarDay['status'] = 'rest';
+      if (lesson) {
+        const prog = getCurriculumLessonProgress(lesson, answers, completedVideoIds);
+        if (prog.completed) {
+          status = 'done';
+        } else if (lesson.status === 'ready') {
+          status = 'ready';
+        } else {
+          status = 'upcoming';
+        }
+      }
+
+      week.push({ iso, display, month: m, lesson, status });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    weeks.push(week);
+    col += 1;
+  }
+
+  return { weeks, monthLabels };
+}
+
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { profile, activity, activeLessonId, answers, completedVideoIds, updateProfile, cycleOutfit } =
-    useAppStore();
+  const {
+    profile,
+    activeLessonId,
+    answers,
+    completedVideoIds,
+    rewindAnchor,
+    updateProfile,
+    cycleOutfit,
+  } = useAppStore();
   const completedCount = countCompletedLessons(answers, completedVideoIds);
 
   const [characterName, setCharacterName] = useState(profile.characterName);
@@ -31,21 +108,12 @@ export function ProfilePage() {
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
 
   const activeLesson =
-    ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[2];
+    ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[0];
   const outfitInfo = OUTFIT_PALETTES[profile.outfit];
 
-  // Group activity into 16 columns (weeks) x 7 days
-  const weeks = useMemo(() => {
-    const cols: Array<typeof activity> = [];
-    for (let i = 0; i < activity.length; i += 7) {
-      cols.push(activity.slice(i, i + 7));
-    }
-    return cols;
-  }, [activity]);
-
-  const activeDaysCount = useMemo(
-    () => activity.filter((d) => d.level > 0).length,
-    [activity],
+  const { weeks, monthLabels } = useMemo(
+    () => buildCurriculumWeeks(answers, completedVideoIds),
+    [answers, completedVideoIds],
   );
 
   const triggerPoke = () => {
@@ -70,7 +138,12 @@ export function ProfilePage() {
     window.setTimeout(() => setSaved(false), 1800);
   };
 
-  const heatColors = ['var(--heat-0)', 'var(--heat-1)', 'var(--heat-2)', 'var(--heat-3)', 'var(--heat-4)'];
+  const getCellStyle = (status: CalendarDay['status']) => {
+    if (status === 'done') return { backgroundColor: 'var(--heat-4)' };
+    if (status === 'ready') return { backgroundColor: 'var(--accent)' };
+    if (status === 'upcoming') return { backgroundColor: 'var(--heat-2)' };
+    return { backgroundColor: 'var(--heat-0)' };
+  };
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
@@ -80,15 +153,15 @@ export function ProfilePage() {
             className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap hidden sm:inline-flex"
             style={{ color: 'var(--sage)', backgroundColor: 'var(--sage-soft)' }}
           >
-            {completedCount} bài đã học
+            {completedCount} / {CURRICULUM_TOTAL_LESSONS} bài
           </span>
         }
       />
 
       <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 sm:px-6 py-7 sm:py-14 pb-24 md:pb-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
-          {/* LEFT: Playful Character Stage with single pencil button */}
-          <section className="md:col-span-5 flex flex-col items-center">
+          {/* LEFT: Playful Character Stage + Saved Câu Neo */}
+          <section className="md:col-span-5 flex flex-col items-center space-y-6">
             <div
               className="relative w-full max-w-[340px] rounded-3xl border p-7 flex flex-col items-center"
               style={{
@@ -97,7 +170,6 @@ export function ProfilePage() {
                 boxShadow: 'var(--shadow-card)',
               }}
             >
-              {/* Speech Bubble */}
               <div
                 className="relative px-4 py-2 rounded-2xl border text-[13px] font-medium text-center mb-4 max-w-[240px]"
                 style={{
@@ -110,7 +182,6 @@ export function ProfilePage() {
                 {QUIPS[quipIdx]}
               </div>
 
-              {/* Interactive SVG Pilgrim */}
               <div
                 onClick={triggerPoke}
                 className="cursor-pointer select-none"
@@ -119,7 +190,6 @@ export function ProfilePage() {
                 <PilgrimAvatar outfit={profile.outfit} size={172} jumping={jumping} />
               </div>
 
-              {/* Single secondary circular pencil edit button */}
               <button
                 type="button"
                 onClick={() => {
@@ -135,7 +205,7 @@ export function ProfilePage() {
               </button>
             </div>
 
-            <div className="mt-5 text-center space-y-1.5">
+            <div className="text-center space-y-1.5">
               <h1
                 className="font-serif-bible text-2xl font-semibold"
                 style={{ color: 'var(--text-primary)' }}
@@ -149,9 +219,65 @@ export function ProfilePage() {
                 Đang học {activeLesson.title}
               </p>
             </div>
+
+            {/* Saved Anchor Verses (Câu Neo từ các chặng Nhìn lại) */}
+            <div
+              className="w-full max-w-[340px] rounded-3xl border p-5 space-y-3"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-subtle)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  <Bookmark size={14} style={{ color: 'var(--accent)' }} />
+                  Câu Neo đã lưu
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/rewind')}
+                  className="text-[11.5px] font-medium cursor-pointer hover:opacity-75"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {rewindAnchor ? 'Xem lại →' : 'Mở Nhìn lại →'}
+                </button>
+              </div>
+
+              {rewindAnchor ? (
+                <div
+                  className="rounded-2xl border-l-[3px] px-4 py-3 space-y-1.5"
+                  style={{
+                    backgroundColor: 'var(--bg-quote)',
+                    borderColor: 'var(--accent)',
+                  }}
+                >
+                  <p
+                    className="font-mono-ref text-[10.5px] font-medium"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    Chặng 1 · {rewindAnchor.refLabel}
+                  </p>
+                  <p
+                    className="font-serif-bible italic text-[13.5px] leading-relaxed"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    “{rewindAnchor.text}”
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Bạn chưa chọn Câu Neo cho Chặng 1. Vào mục <strong>Nhìn lại</strong> sau 3 bài
+                  học để giữ lại câu Kinh Thánh muốn mang theo tuần này.
+                </p>
+              )}
+            </div>
           </section>
 
-          {/* RIGHT: Personal Info + GitHub-style Heatmap */}
+          {/* RIGHT: Personal Info + Real 2027 Curriculum Heatmap */}
           <section className="md:col-span-7">
             <form
               onSubmit={handleSave}
@@ -170,7 +296,7 @@ export function ProfilePage() {
                   Thông tin cá nhân
                 </h2>
                 <p className="text-[13px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                  Tùy chỉnh tên nhân vật và theo dõi nhịp đọc Kinh Thánh mỗi ngày
+                  Tùy chỉnh tên nhân vật và theo dõi lịch học 78 bài năm 2027
                 </p>
               </header>
 
@@ -227,27 +353,40 @@ export function ProfilePage() {
                 />
               </label>
 
-              {/* GitHub-style Contribution Heatmap */}
+              {/* Real 2027 Curriculum Calendar Heatmap (78 unlock dates) */}
               <div className="pt-2 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      Lịch đọc Kinh Thánh
+                      Lịch học 2027
                     </div>
                     <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      {hoveredDay ?? `${activeDaysCount} ngày đọc trong 16 tuần qua`}
+                      {hoveredDay ??
+                        `${completedCount} / ${CURRICULUM_TOTAL_LESSONS} bài đã xong · 04/01 → 23/07/2027`}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-subtle)' }}>
-                    <span>Ít</span>
-                    {heatColors.map((c, i) => (
+                  <div className="flex items-center gap-2 text-[10.5px]" style={{ color: 'var(--text-subtle)' }}>
+                    <span className="inline-flex items-center gap-1">
                       <span
-                        key={i}
                         className="w-2.5 h-2.5 rounded-[2px] inline-block"
-                        style={{ backgroundColor: c }}
+                        style={{ backgroundColor: 'var(--heat-2)' }}
                       />
-                    ))}
-                    <span>Nhiều</span>
+                      Lịch mở
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded-[2px] inline-block"
+                        style={{ backgroundColor: 'var(--accent)' }}
+                      />
+                      Sẵn sàng
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded-[2px] inline-block"
+                        style={{ backgroundColor: 'var(--heat-4)' }}
+                      />
+                      Đã xong
+                    </span>
                   </div>
                 </div>
 
@@ -258,26 +397,50 @@ export function ProfilePage() {
                     borderColor: 'var(--border-subtle)',
                   }}
                 >
-                  <div className="flex gap-1.5 min-w-max">
-                    {weeks.map((week, wi) => (
-                      <div key={wi} className="flex flex-col gap-1.5">
-                        {week.map((day) => (
-                          <button
-                            key={day.date}
-                            type="button"
-                            onMouseEnter={() =>
-                              setHoveredDay(
-                                `${day.date} · ${day.minutes === 0 ? 'Ngày nghỉ' : `${day.minutes} phút đọc`}`,
-                              )
-                            }
-                            onMouseLeave={() => setHoveredDay(null)}
-                            aria-label={`${day.date}: ${day.minutes} phút đọc`}
-                            className="w-3.5 h-3.5 rounded-[3px] transition-transform hover:scale-125 cursor-pointer"
-                            style={{ backgroundColor: heatColors[day.level] }}
-                          />
-                        ))}
-                      </div>
-                    ))}
+                  <div className="min-w-max space-y-1">
+                    {/* Month labels aligned by week column */}
+                    <div className="flex gap-1 text-[9.5px] font-mono-ref" style={{ color: 'var(--text-subtle)' }}>
+                      {weeks.map((_, wi) => {
+                        const hit = monthLabels.find((m) => m.col === wi);
+                        return (
+                          <div key={wi} className="w-3 text-left overflow-visible whitespace-nowrap">
+                            {hit ? hit.label : ''}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex gap-1">
+                      {weeks.map((week, wi) => (
+                        <div key={wi} className="flex flex-col gap-1">
+                          {week.map((day) => {
+                            const tooltip = day.lesson
+                              ? `${day.display} · Bài ${day.lesson.index}: ${day.lesson.topic} (${
+                                  day.status === 'done'
+                                    ? 'Đã xong'
+                                    : day.status === 'ready'
+                                      ? 'Sẵn sàng học'
+                                      : 'Chờ mở khóa'
+                                })`
+                              : `${day.display} · Ngày nghỉ`;
+
+                            return (
+                              <button
+                                key={day.iso}
+                                type="button"
+                                onMouseEnter={() => setHoveredDay(tooltip)}
+                                onMouseLeave={() => setHoveredDay(null)}
+                                onFocus={() => setHoveredDay(tooltip)}
+                                onBlur={() => setHoveredDay(null)}
+                                aria-label={tooltip}
+                                className="w-3 h-3 rounded-[2.5px] transition-transform hover:scale-125 cursor-pointer"
+                                style={getCellStyle(day.status)}
+                              />
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
