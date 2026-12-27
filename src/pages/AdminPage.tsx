@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
+import { QuestionBuilder } from '../components/QuestionBuilder';
 import {
   REWIND_CHECKPOINTS,
   isLessonDateUnlocked,
@@ -31,10 +32,8 @@ import {
 import {
   getAllMergedLessons,
   useAdminStore,
-  type EditableQuestionDraft,
   type MergedAdminLesson,
 } from '../store/useAdminStore';
-import type { QuestionKind } from '../types';
 
 type EditorTab = 'info' | 'video' | 'questions';
 type AdminViewMode = 'editor' | 'stages';
@@ -70,12 +69,6 @@ function getDerivedStatus(lesson: MergedAdminLesson): DerivedStatus {
 }
 
 const OWNERS: CurriculumOwner[] = ['Quân', 'Khoa', 'Giao'];
-const QUESTION_KINDS: { value: QuestionKind; label: string }[] = [
-  { value: 'choice', label: 'Trắc nghiệm (1)' },
-  { value: 'multi', label: 'Chọn nhiều' },
-  { value: 'cloze', label: 'Điền từ khóa' },
-  { value: 'reflection', label: 'Tự luận / Suy ngẫm' },
-];
 
 function formatDuration(sec?: number): string {
   if (!sec || sec <= 0) return '—';
@@ -275,27 +268,6 @@ export function AdminPage() {
     a.download = `curriculum-78-lessons-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const updateQuestionList = (
-    bucket: 'studyQuestions' | 'videoQuestions',
-    qIdx: number,
-    patch: Partial<EditableQuestionDraft>,
-  ) => {
-    const list = [...selectedLesson[bucket]];
-    const current = list[qIdx];
-    const next: EditableQuestionDraft = { ...current, ...patch };
-    if (
-      (next.kind === 'choice' || next.kind === 'multi') &&
-      next.options.length === 0
-    ) {
-      next.options = [
-        { id: 'a', label: '', isCorrect: true },
-        { id: 'b', label: '', isCorrect: false },
-      ];
-    }
-    list[qIdx] = next;
-    updateLesson(selectedLesson.id, { [bucket]: list });
   };
 
   return (
@@ -959,7 +931,7 @@ export function AdminPage() {
               {[
                 { id: 'info' as const, label: 'Thông tin & Lịch', icon: BookOpen },
                 { id: 'video' as const, label: 'Video & Phụ đề CC', icon: Film },
-                { id: 'questions' as const, label: 'Câu hỏi (5)', icon: HelpCircle },
+                { id: 'questions' as const, label: `Câu hỏi (${selectedLesson.studyQuestions.length + selectedLesson.videoQuestions.length})`, icon: HelpCircle },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
@@ -1245,184 +1217,16 @@ export function AdminPage() {
               </div>
             )}
 
-            {/* TAB 3: Editable 5 IBS Questions */}
+            {/* TAB 3: Google-Forms-style flexible Question Builder */}
             {tab === 'questions' && (
-              <div className="space-y-6 max-h-[60vh] overflow-y-auto pr-1">
-                {(
-                  [
-                    {
-                      key: 'studyQuestions' as const,
-                      title: '3 Thẻ Quan Sát (Phần Đọc KT)',
-                    },
-                    {
-                      key: 'videoQuestions' as const,
-                      title: '2 Thẻ Giải Nghĩa & Áp Dụng (Phần Video)',
-                    },
-                  ] as const
-                ).map((group) => (
-                  <div key={group.key} className="space-y-3">
-                    <h3
-                      className="text-xs font-semibold uppercase tracking-[0.12em]"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      {group.title}
-                    </h3>
-
-                    {selectedLesson[group.key].map((q, qi) => (
-                      <div
-                        key={q.id}
-                        className="rounded-xl border p-3.5 space-y-2.5"
-                        style={{
-                          backgroundColor: 'var(--bg-panel)',
-                          borderColor: 'var(--border-subtle)',
-                        }}
-                      >
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <select
-                            value={q.kind}
-                            onChange={(e) =>
-                              updateQuestionList(group.key, qi, {
-                                kind: e.target.value as QuestionKind,
-                              })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg border text-[12px] outline-none"
-                            style={{
-                              backgroundColor: 'var(--bg-card)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-primary)',
-                            }}
-                          >
-                            {QUESTION_KINDS.map((k) => (
-                              <option key={k.value} value={k.value}>
-                                {k.label}
-                              </option>
-                            ))}
-                          </select>
-
-                          <input
-                            type="text"
-                            value={q.tag}
-                            onChange={(e) =>
-                              updateQuestionList(group.key, qi, { tag: e.target.value })
-                            }
-                            placeholder="Nhãn câu hỏi..."
-                            className="px-2.5 py-1.5 rounded-lg border text-[12px] outline-none"
-                            style={{
-                              backgroundColor: 'var(--bg-card)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-primary)',
-                            }}
-                          />
-                        </div>
-
-                        <textarea
-                          rows={2}
-                          value={q.prompt}
-                          onChange={(e) =>
-                            updateQuestionList(group.key, qi, { prompt: e.target.value })
-                          }
-                          placeholder="Nội dung câu hỏi..."
-                          className="w-full px-3 py-2 rounded-lg border text-[12.5px] outline-none resize-none"
-                          style={{
-                            backgroundColor: 'var(--bg-card)',
-                            borderColor: 'var(--border-subtle)',
-                            color: 'var(--text-primary)',
-                          }}
-                        />
-
-                        {(q.kind === 'choice' || q.kind === 'multi') && (
-                          <div className="space-y-1.5">
-                            {q.options.map((opt, oi) => (
-                              <div key={opt.id} className="flex items-center gap-2">
-                                <input
-                                  type={q.kind === 'choice' ? 'radio' : 'checkbox'}
-                                  name={`${q.id}-correct`}
-                                  checked={Boolean(opt.isCorrect)}
-                                  onChange={() => {
-                                    const nextOpts = q.options.map((o, idx) =>
-                                      q.kind === 'choice'
-                                        ? { ...o, isCorrect: idx === oi }
-                                        : idx === oi
-                                          ? { ...o, isCorrect: !o.isCorrect }
-                                          : o,
-                                    );
-                                    updateQuestionList(group.key, qi, { options: nextOpts });
-                                  }}
-                                  title="Đáp án đúng"
-                                  className="cursor-pointer accent-[var(--sage)]"
-                                />
-                                <input
-                                  type="text"
-                                  value={opt.label}
-                                  onChange={(e) => {
-                                    const nextOpts = q.options.map((o, idx) =>
-                                      idx === oi ? { ...o, label: e.target.value } : o,
-                                    );
-                                    updateQuestionList(group.key, qi, { options: nextOpts });
-                                  }}
-                                  placeholder={`Lựa chọn ${String.fromCharCode(65 + oi)}...`}
-                                  className="flex-1 px-2.5 py-1 rounded-lg border text-[12px] outline-none"
-                                  style={{
-                                    backgroundColor: 'var(--bg-card)',
-                                    borderColor: 'var(--border-subtle)',
-                                    color: 'var(--text-primary)',
-                                  }}
-                                />
-                                {q.options.length > 2 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextOpts = q.options.filter((_, idx) => idx !== oi);
-                                      updateQuestionList(group.key, qi, { options: nextOpts });
-                                    }}
-                                    aria-label="Xóa lựa chọn"
-                                    className="p-1 cursor-pointer opacity-60 hover:opacity-100"
-                                    style={{ color: 'var(--text-muted)' }}
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                )}
-                              </div>
-                            ))}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextId = `opt-${Date.now()}`;
-                                updateQuestionList(group.key, qi, {
-                                  options: [
-                                    ...q.options,
-                                    { id: nextId, label: '', isCorrect: false },
-                                  ],
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:opacity-80"
-                              style={{ color: 'var(--accent)' }}
-                            >
-                              <Plus size={12} />
-                              Thêm lựa chọn
-                            </button>
-                          </div>
-                        )}
-
-                        <input
-                          type="text"
-                          value={q.insight}
-                          onChange={(e) =>
-                            updateQuestionList(group.key, qi, { insight: e.target.value })
-                          }
-                          placeholder="Ghi chú đọc hiểu / giải thích đáp án (tùy chọn)..."
-                          className="w-full px-2.5 py-1.5 rounded-lg border text-[11.5px] outline-none"
-                          style={{
-                            backgroundColor: 'var(--bg-card)',
-                            borderColor: 'var(--border-subtle)',
-                            color: 'var(--text-muted)',
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
+              <QuestionBuilder
+                lessonId={selectedLesson.id}
+                studyQuestions={selectedLesson.studyQuestions}
+                videoQuestions={selectedLesson.videoQuestions}
+                onChange={(bucket, next) =>
+                  updateLesson(selectedLesson.id, { [bucket]: next })
+                }
+              />
             )}
           </section>
         </div>
