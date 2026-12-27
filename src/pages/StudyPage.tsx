@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, ChevronDown, Lock, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Lock, Play, Plus } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
 import { StudyResultsView } from '../components/StudyResultsView';
@@ -9,7 +9,7 @@ import { BIBLE_CHAPTERS, ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedDa
 import { useAppStore } from '../store/useAppStore';
 import { extractMentionToken, findVerseByMention } from '../lib/bibleRef';
 import { isQuestionAnswered } from '../lib/progress';
-import type { BibleVerse } from '../types';
+import type { BibleVerse, StudyQuestion } from '../types';
 
 export function StudyPage() {
   const navigate = useNavigate();
@@ -25,6 +25,8 @@ export function StudyPage() {
     highlights,
     toggleHighlight,
     answers,
+    submittedStudyChapterIds,
+    submitStudyChapter,
     updateAnswerText,
     setAnswerOptions,
     setAnswerCloze,
@@ -58,6 +60,7 @@ export function StudyPage() {
 
   const chapter =
     BIBLE_CHAPTERS.find((c) => c.id === activeChapterId) ?? BIBLE_CHAPTERS[1];
+  const isChapterLocked = submittedStudyChapterIds.includes(chapter.id);
   const chapterQuestions = STUDY_QUESTIONS.filter((q) => q.chapterId === chapter.id);
   const activeIdx = Math.max(
     0,
@@ -89,7 +92,7 @@ export function StudyPage() {
   };
 
   const handleCiteVerse = (v: BibleVerse) => {
-    if (!activeQuestion) return;
+    if (!activeQuestion || isChapterLocked) return;
     addCitation(activeQuestion.id, {
       id: `${chapter.id}-${v.verse}-${Date.now()}`,
       chapterId: chapter.id,
@@ -205,21 +208,23 @@ export function StudyPage() {
                   }}
                 />
 
-                {/* Single subtle + Trích dẫn pill (visible gently on touch devices, hover on desktop) */}
-                <button
-                  type="button"
-                  onClick={() => handleCiteVerse(v)}
-                  className="absolute -top-6 right-0 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border opacity-85 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-card)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--accent)',
-                    boxShadow: 'var(--shadow-card)',
-                  }}
-                >
-                  <Plus size={11} strokeWidth={2.2} />
-                  Trích dẫn
-                </button>
+                {/* Single subtle + Trích dẫn pill (hidden once submitted read-only) */}
+                {!isChapterLocked && (
+                  <button
+                    type="button"
+                    onClick={() => handleCiteVerse(v)}
+                    className="absolute -top-6 right-0 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border opacity-85 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg-card)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--accent)',
+                      boxShadow: 'var(--shadow-card)',
+                    }}
+                  >
+                    <Plus size={11} strokeWidth={2.2} />
+                    Trích dẫn
+                  </button>
+                )}
 
                 {translation !== 'en' && (
                   <p
@@ -352,6 +357,7 @@ export function StudyPage() {
               refPrefix={chapter.book}
               savedState={savedState}
               feedbackMode="deferred"
+              readOnly={isChapterLocked}
               mentionGuide={`Gõ @${chapter.chapter}:17 hoặc bấm + Trích dẫn bên trái`}
               mentionHint={
                 mentionHint && mentionHint.questionId === activeQuestion.id
@@ -444,10 +450,30 @@ export function StudyPage() {
               <Lock size={12} strokeWidth={2} />
               Còn {chapterQuestions.length - doneCount} thẻ để mở Video
             </button>
+          ) : isChapterLocked ? (
+            <button
+              type="button"
+              onClick={() => {
+                const lesson = ROADMAP_LESSONS.find((l) => l.chapterId === chapter.id);
+                if (lesson) {
+                  setActiveVideoId(lesson.videoId);
+                  navigate(`/video?id=${lesson.videoId}`);
+                } else {
+                  navigate('/video');
+                }
+              }}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+            >
+              <Play size={13} strokeWidth={2.2} />
+              Tiếp: Xem video
+            </button>
           ) : (
             <button
               type="button"
-              onClick={() => setShowResults(true)}
+              onClick={() => {
+                submitStudyChapter(chapter.id);
+                setShowResults(true);
+              }}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
               Xem kết quả
@@ -461,17 +487,21 @@ export function StudyPage() {
 
   const rightPane = showResults ? (
     <StudyResultsView
-      book={chapter.book}
+      title="Tổng kết quan sát"
+      refPrefix={chapter.book}
       questions={chapterQuestions}
       answers={answers}
-      onFocusVerses={(verses) => {
+      primaryActionLabel="Tiếp: Xem video"
+      primaryActionIcon={<Play size={13} strokeWidth={2.2} />}
+      reflectionNote="Câu tự luận Quan sát này sẽ được chấm điểm thủ công và mang sang trang Video làm cầu nối."
+      onFocusQuestion={(q) => {
+        const verses = (q as StudyQuestion).linkedVerses ?? [];
         const firstVerse = verses[0];
         if (firstVerse && verseRefs.current[firstVerse]) {
           verseRefs.current[firstVerse]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }}
-      onEditAgain={() => setShowResults(false)}
-      onContinueToVideo={() => {
+      onPrimaryAction={() => {
         const lesson = ROADMAP_LESSONS.find((l) => l.chapterId === chapter.id);
         if (lesson) {
           setActiveVideoId(lesson.videoId);

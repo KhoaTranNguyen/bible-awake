@@ -41,6 +41,8 @@ interface AppState {
   activeQuestionId: string;
   activeLessonId: string;
   completedVideoIds: string[];
+  submittedStudyChapterIds: string[];
+  submittedVideoIds: string[];
   highlights: Record<string, boolean>;
   answers: Record<string, StudyAnswer>;
   videoAnswers: Record<string, StudyAnswer>;
@@ -58,6 +60,8 @@ interface AppState {
   setActiveQuestionId: (id: string) => void;
   setActiveLessonId: (id: string) => void;
   markVideoCompleted: (videoId: string) => void;
+  submitStudyChapter: (chapterId: string) => void;
+  submitVideoQuestions: (videoId: string) => void;
   toggleHighlight: (chapterId: string, verse: number) => void;
   updateAnswerText: (questionId: string, text: string) => void;
   setAnswerOptions: (questionId: string, optionIds: string[]) => void;
@@ -85,6 +89,8 @@ export const useAppStore = create<AppState>()(
       activeQuestionId: 'q-rom10-1',
       activeLessonId: 'lesson-dia-vi-moi',
       completedVideoIds: [],
+      submittedStudyChapterIds: [],
+      submittedVideoIds: [],
       highlights: { 'rom-10:9': true },
       answers: {},
       videoAnswers: {},
@@ -115,6 +121,23 @@ export const useAppStore = create<AppState>()(
           s.completedVideoIds.includes(videoId)
             ? s
             : { completedVideoIds: [...s.completedVideoIds, videoId] },
+        ),
+      submitStudyChapter: (chapterId) =>
+        set((s) =>
+          s.submittedStudyChapterIds.includes(chapterId)
+            ? s
+            : { submittedStudyChapterIds: [...s.submittedStudyChapterIds, chapterId] },
+        ),
+      submitVideoQuestions: (videoId) =>
+        set((s) =>
+          s.submittedVideoIds.includes(videoId)
+            ? s
+            : {
+                submittedVideoIds: [...s.submittedVideoIds, videoId],
+                completedVideoIds: s.completedVideoIds.includes(videoId)
+                  ? s.completedVideoIds
+                  : [...s.completedVideoIds, videoId],
+              },
         ),
       toggleHighlight: (chapterId, verse) =>
         set((s) => {
@@ -227,6 +250,6 @@ export const useAppStore = create<AppState>()(
         })),
       setActiveVideoId: (activeVideoId) => set({ activeVideoId }),
     }),
-    { name: 'bible-study-app-v3' },
+    { name: 'bible-study-app-v4' },
   ),
 );

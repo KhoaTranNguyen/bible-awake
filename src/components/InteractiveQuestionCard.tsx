@@ -9,8 +9,9 @@ interface InteractiveQuestionCardProps {
   answer: StudyAnswer | undefined;
   refPrefix?: string;
   savedState: 'saved' | 'saving';
-  /** 'deferred' hides correctness & auto-insight until the summary screen (/study); 'instant' reveals inline (/video). */
+  /** 'deferred' hides correctness & auto-insight until the summary screen (/study); 'instant' reveals inline. */
   feedbackMode?: 'deferred' | 'instant';
+  readOnly?: boolean;
   bridgeNote?: {
     promptLabel: string;
     text: string;
@@ -34,6 +35,7 @@ export function InteractiveQuestionCard({
   refPrefix,
   savedState,
   feedbackMode = 'deferred',
+  readOnly = false,
   bridgeNote,
   mentionHint,
   mentionGuide,
@@ -60,7 +62,7 @@ export function InteractiveQuestionCard({
     (question.clozeBlanks ?? []).every((expected, idx) => clozeFilled[idx] === expected);
 
   const toggleOption = (id: string) => {
-    if (!onOptionsChange) return;
+    if (readOnly || !onOptionsChange) return;
     if (question.kind === 'choice') {
       onOptionsChange([id]);
     } else {
@@ -72,7 +74,7 @@ export function InteractiveQuestionCard({
   };
 
   const tapChip = (word: string) => {
-    if (!onClozeChange) return;
+    if (readOnly || !onClozeChange) return;
     const next = Array.from({ length: blanksCount }, (_, i) => clozeFilled[i] ?? null);
     const existingIdx = next.indexOf(word);
     if (existingIdx !== -1) {
@@ -88,14 +90,14 @@ export function InteractiveQuestionCard({
   };
 
   const clearBlank = (blankIdx: number) => {
-    if (!onClozeChange) return;
+    if (readOnly || !onClozeChange) return;
     const next = Array.from({ length: blanksCount }, (_, i) => clozeFilled[i] ?? null);
     next[blankIdx] = null;
     onClozeChange(next);
   };
 
   const resetCloze = () => {
-    if (!onClozeChange) return;
+    if (readOnly || !onClozeChange) return;
     onClozeChange(Array.from({ length: blanksCount }, () => null));
   };
 
@@ -280,36 +282,38 @@ export function InteractiveQuestionCard({
         <div className="space-y-3">
           {renderClozeSentence()}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {(question.clozeBank ?? []).map((word) => {
-              const used = clozeFilled.includes(word);
-              return (
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-2">
+              {(question.clozeBank ?? []).map((word) => {
+                const used = clozeFilled.includes(word);
+                return (
+                  <button
+                    key={word}
+                    type="button"
+                    onClick={() => tapChip(word)}
+                    className="tactile-pill px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer transition-all"
+                    style={{
+                      opacity: used ? 0.35 : 1,
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {word}
+                  </button>
+                );
+              })}
+              {clozeFilled.some(Boolean) && (
                 <button
-                  key={word}
                   type="button"
-                  onClick={() => tapChip(word)}
-                  className="tactile-pill px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer transition-all"
-                  style={{
-                    opacity: used ? 0.35 : 1,
-                    color: 'var(--text-primary)',
-                  }}
+                  onClick={resetCloze}
+                  className="inline-flex items-center gap-1 text-[11.5px] px-2 py-1 rounded-full cursor-pointer hover:opacity-75"
+                  style={{ color: 'var(--text-muted)' }}
                 >
-                  {word}
+                  <RotateCcw size={11} />
+                  Đặt lại
                 </button>
-              );
-            })}
-            {clozeFilled.some(Boolean) && (
-              <button
-                type="button"
-                onClick={resetCloze}
-                className="inline-flex items-center gap-1 text-[11.5px] px-2 py-1 rounded-full cursor-pointer hover:opacity-75"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                <RotateCcw size={11} />
-                Đặt lại
-              </button>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -369,7 +373,7 @@ export function InteractiveQuestionCard({
               <p className="font-serif-bible italic text-[13.5px] leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                 “{cite.text}”
               </p>
-              {onRemoveCitation && (
+              {onRemoveCitation && !readOnly && (
                 <button
                   type="button"
                   onClick={() => onRemoveCitation(cite.id)}
@@ -396,16 +400,18 @@ export function InteractiveQuestionCard({
         >
           <textarea
             value={answer?.text ?? ''}
-            onChange={(e) =>
-              onTextChange?.(e.target.value, e.target.selectionStart ?? e.target.value.length)
-            }
+            readOnly={readOnly}
+            onChange={(e) => {
+              if (readOnly) return;
+              onTextChange?.(e.target.value, e.target.selectionStart ?? e.target.value.length);
+            }}
             rows={3}
             placeholder={question.placeholder ?? 'Viết suy ngẫm ngắn (1–3 câu)...'}
             className="w-full resize-none bg-transparent outline-none text-[14.5px] leading-[1.68] placeholder:italic"
             style={{ color: 'var(--text-primary)' }}
           />
 
-          {mentionHint && (
+          {!readOnly && mentionHint && (
             <button
               type="button"
               onClick={mentionHint.onAccept}
@@ -429,13 +435,13 @@ export function InteractiveQuestionCard({
             className="flex items-center justify-between gap-2 pt-1.5 border-t text-[11.5px]"
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-subtle)' }}
           >
-            <span>{mentionGuide ?? '1–3 câu là đủ'}</span>
+            <span>{readOnly ? 'Câu tự luận chờ chấm điểm thủ công' : (mentionGuide ?? '1–3 câu là đủ')}</span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               <span
                 className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: savedState === 'saving' ? 'var(--accent)' : 'var(--sage)' }}
+                style={{ backgroundColor: readOnly ? 'var(--accent)' : savedState === 'saving' ? 'var(--accent)' : 'var(--sage)' }}
               />
-              {savedState === 'saving' ? 'Đang lưu' : 'Đã lưu'}
+              {readOnly ? 'Đã nộp · Chỉ xem' : savedState === 'saving' ? 'Đang lưu' : 'Đã lưu'}
             </span>
           </div>
         </div>
@@ -447,9 +453,9 @@ export function InteractiveQuestionCard({
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span
               className="w-1.5 h-1.5 rounded-full"
-              style={{ backgroundColor: savedState === 'saving' ? 'var(--accent)' : answered ? 'var(--sage)' : 'var(--border-subtle)' }}
+              style={{ backgroundColor: readOnly ? 'var(--accent)' : savedState === 'saving' ? 'var(--accent)' : answered ? 'var(--sage)' : 'var(--border-subtle)' }}
             />
-            {savedState === 'saving' ? 'Đang lưu' : answered ? 'Đã lưu' : 'Chưa trả lời'}
+            {readOnly ? 'Đã nộp · Chỉ xem' : savedState === 'saving' ? 'Đang lưu' : answered ? 'Đã lưu' : 'Chưa trả lời'}
           </span>
         </div>
       )}

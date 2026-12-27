@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, BookOpen, Check, Lock, Pause, Play, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Lock, Pause, Play, Plus, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
 import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
+import { StudyResultsView } from '../components/StudyResultsView';
 import { ROADMAP_LESSONS, STUDY_QUESTIONS, VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
 import { getLessonProgress, getUnlockedVideos, isQuestionAnswered } from '../lib/progress';
@@ -67,6 +68,8 @@ export function VideoPage() {
     setActiveQuestionId,
     answers,
     completedVideoIds,
+    submittedVideoIds,
+    submitVideoQuestions,
     profile,
   } = useAppStore();
 
@@ -80,6 +83,7 @@ export function VideoPage() {
   }, [searchParams, allVideos, setActiveVideoId]);
 
   const video = allVideos.find((v) => v.id === activeVideoId) ?? allVideos[0];
+  const isVideoReadOnly = submittedVideoIds.includes(video.id);
   const isCustomVideo = video.id.startsWith('custom-');
   const linkedLesson = ROADMAP_LESSONS.find((l) => l.videoId === video.id) ?? ROADMAP_LESSONS[0];
   const linkedProgress = getLessonProgress(linkedLesson, answers, completedVideoIds);
@@ -168,6 +172,7 @@ export function VideoPage() {
   const [hoveringCC, setHoveringCC] = useState(false);
   const [showResumePill, setShowResumePill] = useState(false);
   const [savedState, setSavedState] = useState<'saved' | 'saving'>('saved');
+  const [showVideoResults, setShowVideoResults] = useState(false);
   const [mobileTab, setMobileTab] = useState<'video' | 'cards'>('video');
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
@@ -455,6 +460,8 @@ export function VideoPage() {
             question={activeQuestion}
             answer={currentVideoAnswer}
             savedState={savedState}
+            feedbackMode="deferred"
+            readOnly={isVideoReadOnly}
             bridgeNote={
               activeQIdx === 0 && observationAnswer
                 ? {
@@ -496,17 +503,41 @@ export function VideoPage() {
               Thẻ tiếp
               <ArrowRight size={14} strokeWidth={2} />
             </button>
+          ) : isVideoReadOnly ? (
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+            >
+              Về lộ trình
+              <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          ) : doneCount < videoQuestions.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                const firstMissing = videoQuestions.findIndex(
+                  (q) => !isQuestionAnswered(q, videoAnswers[q.id]),
+                );
+                if (firstMissing !== -1) goToCard(firstMissing);
+              }}
+              className="tactile-pill inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <Lock size={12} strokeWidth={2} />
+              Còn {videoQuestions.length - doneCount} thẻ
+            </button>
           ) : (
             <button
               type="button"
               onClick={() => {
-                setActiveChapterId(video.chapterId);
-                navigate(`/study?chapter=${video.chapterId}`);
+                submitVideoQuestions(video.id);
+                setShowVideoResults(true);
               }}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
-              <BookOpen size={13} strokeWidth={2} />
-              Về trang đọc
+              Xem kết quả
+              <ArrowRight size={14} strokeWidth={2} />
             </button>
           )}
         </div>
@@ -686,6 +717,20 @@ export function VideoPage() {
     </div>
   );
 
+  const rightPane = showVideoResults ? (
+    <StudyResultsView
+      title="Tổng kết bài học Video"
+      questions={videoQuestions}
+      answers={videoAnswers}
+      primaryActionLabel="Quay về lộ trình"
+      primaryActionIcon={<ArrowRight size={14} strokeWidth={2} />}
+      reflectionNote="Câu tự luận trong bài học này sẽ được chúng mình chấm điểm thủ công."
+      onPrimaryAction={() => navigate('/')}
+    />
+  ) : (
+    flashcardPane
+  );
+
   return (
     <div className="cinema-surface h-screen flex flex-col overflow-hidden">
       <TopNav
@@ -846,7 +891,7 @@ export function VideoPage() {
               style={{ backgroundColor: 'var(--border-subtle)' }}
             />
             <Panel defaultSize={44} minSize={30}>
-              {flashcardPane}
+              {rightPane}
             </Panel>
           </PanelGroup>
         </div>
@@ -886,7 +931,7 @@ export function VideoPage() {
               </button>
             </div>
           </div>
-          <div className="flex-1 min-h-0">{mobileTab === 'video' ? videoPane : flashcardPane}</div>
+          <div className="flex-1 min-h-0">{mobileTab === 'video' ? videoPane : rightPane}</div>
         </div>
       )}
 

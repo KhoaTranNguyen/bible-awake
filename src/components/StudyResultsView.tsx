@@ -1,28 +1,34 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Feather, Play, RotateCcw } from 'lucide-react';
-import type { StudyAnswer, StudyQuestion } from '../types';
+import { ArrowLeft, ArrowRight, Check, Clock, Feather } from 'lucide-react';
+import type { BaseQuestion, StudyAnswer } from '../types';
 import { evaluateQuestion } from '../lib/progress';
 
 interface StudyResultsViewProps {
-  book: string;
-  questions: StudyQuestion[];
+  title?: string;
+  refPrefix?: string;
+  questions: BaseQuestion[];
   answers: Record<string, StudyAnswer>;
-  onFocusVerses: (verses: number[]) => void;
-  onEditAgain: () => void;
-  onContinueToVideo: () => void;
+  primaryActionLabel: string;
+  primaryActionIcon?: React.ReactNode;
+  reflectionNote?: string;
+  onFocusQuestion?: (question: BaseQuestion) => void;
+  onPrimaryAction: () => void;
 }
 
 const TERRACOTTA = '#A65A3A';
 const TERRACOTTA_SOFT = '#FBF1EC';
 
 export function StudyResultsView({
-  book,
+  title = 'Tổng kết quan sát',
+  refPrefix,
   questions,
   answers,
-  onFocusVerses,
-  onEditAgain,
-  onContinueToVideo,
+  primaryActionLabel,
+  primaryActionIcon,
+  reflectionNote = 'Câu tự luận sẽ được chấm điểm thủ công bởi nhóm hướng dẫn.',
+  onFocusQuestion,
+  onPrimaryAction,
 }: StudyResultsViewProps) {
   const [viewAll, setViewAll] = useState(false);
   const [reviewIdx, setReviewIdx] = useState(0);
@@ -33,7 +39,6 @@ export function StudyResultsView({
   const correctCount = evals.filter((e) => e.status === 'correct').length;
   const reflectionCount = evals.filter((e) => e.status === 'reflection').length;
 
-  // Dynamic stagger reveal capped at ~1.1s total (no sluggish waiting, instant skip on click)
   useEffect(() => {
     if (viewAll || revealedCount >= questions.length) return;
     const stepMs = Math.min(260, Math.max(120, Math.floor(1100 / Math.max(1, questions.length))));
@@ -48,10 +53,11 @@ export function StudyResultsView({
   const selectQuestion = (idx: number) => {
     revealImmediately();
     setReviewIdx(idx);
-    onFocusVerses(questions[idx]?.linkedVerses ?? []);
+    const q = questions[idx];
+    if (q) onFocusQuestion?.(q);
   };
 
-  const renderCardDetail = (q: StudyQuestion, idx: number) => {
+  const renderCardDetail = (q: BaseQuestion, idx: number) => {
     const ans = answers[q.id];
     const ev = evals[idx];
 
@@ -84,7 +90,7 @@ export function StudyResultsView({
               className="font-mono-ref text-[10.5px] font-medium px-2.5 py-0.5 rounded-full"
               style={{ backgroundColor: 'var(--bg-panel)', color: 'var(--text-muted)' }}
             >
-              {book} {q.refLabel}
+              {refPrefix ? `${refPrefix} ${q.refLabel}` : q.refLabel}
             </span>
             <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
               {q.tag}
@@ -111,7 +117,6 @@ export function StudyResultsView({
           {q.prompt}
         </h3>
 
-        {/* Show user's response vs expected reference answer */}
         {(q.kind === 'choice' || q.kind === 'multi') && (
           <div className="space-y-1.5 text-[13px]">
             {(q.options ?? []).map((opt) => {
@@ -176,17 +181,25 @@ export function StudyResultsView({
 
         {q.kind === 'reflection' && (
           <div
-            className="p-3.5 rounded-xl border-l-[3px] text-[13.5px] leading-relaxed"
+            className="p-3.5 rounded-xl border-l-[3px] text-[13.5px] leading-relaxed space-y-2"
             style={{ backgroundColor: 'var(--bg-quote)', borderColor: 'var(--accent)' }}
           >
-            <span className="font-mono-ref text-[10.5px] block mb-1" style={{ color: 'var(--accent)' }}>
-              Câu hỏi / Ghi chú bạn vừa viết
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-ref text-[10.5px]" style={{ color: 'var(--accent)' }}>
+                Câu trả lời đã nộp
+              </span>
+              <span
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full"
+                style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
+              >
+                <Clock size={10} />
+                Chờ chấm thủ công
+              </span>
+            </div>
             <p style={{ color: 'var(--text-primary)' }}>{ans?.text}</p>
           </div>
         )}
 
-        {/* Calm IBS Insight / Note */}
         {q.insight && (
           <p
             className="text-[13px] leading-relaxed pt-2 border-t"
@@ -202,7 +215,7 @@ export function StudyResultsView({
             className="text-[12.5px] pt-2 border-t"
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
           >
-            Câu hỏi này sẽ được mang sang làm cầu nối ở trang <strong>Video</strong>.
+            {reflectionNote}
           </p>
         )}
       </article>
@@ -217,21 +230,21 @@ export function StudyResultsView({
       style={{ backgroundColor: 'var(--bg-panel)' }}
     >
       <div className="w-full max-w-[490px] mx-auto space-y-5 my-auto">
-        {/* Header + Neutral Score + View Toggle (Skip / Xem tất cả) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p
               className="font-mono-ref text-[10.5px] uppercase tracking-[0.14em]"
               style={{ color: 'var(--text-subtle)' }}
             >
-              Tổng kết quan sát
+              {title}
             </p>
             <h2
               className="font-serif-bible text-2xl font-semibold mt-0.5"
               style={{ color: 'var(--text-primary)' }}
             >
-              {correctCount}/{gradedCount} khớp văn bản
-              {reflectionCount > 0 ? ` · ${reflectionCount} suy ngẫm` : ''}
+              {gradedCount > 0 ? `${correctCount}/${gradedCount} khớp ý` : ''}
+              {gradedCount > 0 && reflectionCount > 0 ? ' · ' : ''}
+              {reflectionCount > 0 ? `${reflectionCount} chờ chấm` : ''}
             </h2>
           </div>
 
@@ -252,7 +265,7 @@ export function StudyResultsView({
           </button>
         </div>
 
-        {/* Staggered Animated Sequence Dots (Đúng - Đúng - Xem lại - Suy ngẫm) */}
+        {/* Staggered Animated Sequence Pills */}
         <div className="flex flex-wrap items-center gap-2">
           {questions.map((q, idx) => {
             const ev = evals[idx];
@@ -298,7 +311,7 @@ export function StudyResultsView({
                       ? 'Đúng'
                       : ev.status === 'review'
                         ? 'Xem lại'
-                        : 'Suy ngẫm'
+                        : 'Chờ chấm'
                     : '…'}
                 </span>
               </motion.button>
@@ -306,7 +319,6 @@ export function StudyResultsView({
           })}
         </div>
 
-        {/* Review Content: Either ALL at once or Step-by-step */}
         {viewAll ? (
           <div className="space-y-4">
             {questions.map((q, idx) => (
@@ -315,7 +327,7 @@ export function StudyResultsView({
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: Math.min(0.4, idx * 0.08) }}
-                onClick={() => onFocusVerses(q.linkedVerses)}
+                onClick={() => onFocusQuestion?.(q)}
                 className="cursor-pointer"
               >
                 {renderCardDetail(q, idx)}
@@ -361,28 +373,22 @@ export function StudyResultsView({
           </motion.div>
         )}
 
-        {/* Footer Actions */}
+        {/* Locked submission footer — NO edit button allowed after results */}
         <div
-          className="pt-4 border-t flex flex-wrap items-center justify-between gap-3"
+          className="pt-4 border-t flex items-center justify-between gap-3"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <button
-            type="button"
-            onClick={onEditAgain}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium cursor-pointer hover:opacity-75"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <RotateCcw size={13} strokeWidth={2} />
-            Chỉnh lại câu trả lời
-          </button>
+          <span className="text-[12px]" style={{ color: 'var(--text-subtle)' }}>
+            Câu trả lời đã được lưu cố định
+          </span>
 
           <button
             type="button"
-            onClick={onContinueToVideo}
-            className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-5 py-2.5 rounded-full cursor-pointer"
+            onClick={onPrimaryAction}
+            className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-5 py-2.5 rounded-full cursor-pointer whitespace-nowrap"
           >
-            <Play size={13} strokeWidth={2.2} />
-            Tiếp: Xem video
+            {primaryActionIcon}
+            {primaryActionLabel}
           </button>
         </div>
       </div>
