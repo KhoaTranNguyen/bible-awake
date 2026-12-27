@@ -1,5 +1,13 @@
 import { ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedData';
+import {
+  CURRICULUM_LESSONS,
+  isLessonDateUnlocked,
+  type LessonTemplate,
+} from '../data/curriculumTemplate';
 import type { BaseQuestion, RoadmapLesson, StudyAnswer } from '../types';
+
+/** Temporary preview switch — set back to false to re-enable strict sequential locking. */
+export const DEV_UNLOCK_ALL = false;
 
 export function isQuestionAnswered(
   q: BaseQuestion,
@@ -51,16 +59,28 @@ export function getLessonProgress(
   const studyDone = questions.filter((q) => isQuestionAnswered(q, answers[q.id])).length;
   const videoDone = completedVideoIds.includes(lesson.videoId);
 
-  const videoUnlocked = unlocked && studyTotal > 0 && studyDone === studyTotal;
-  const completed = videoUnlocked && videoDone;
+  const videoUnlocked = DEV_UNLOCK_ALL || (unlocked && studyTotal > 0 && studyDone === studyTotal);
+  const completed = studyTotal > 0 && studyDone === studyTotal && videoDone;
 
-  const label = !unlocked
-    ? `Hoàn thành Bài ${lesson.index - 1} để mở khóa`
-    : completed
-      ? 'Đã hoàn thành trọn vẹn'
-      : !videoUnlocked
-        ? `Cần xong ${studyTotal - studyDone}/${studyTotal} thẻ quan sát để mở Video`
-        : 'Đã mở khóa Video · xem hết để xong bài';
+  const curriculumEntry = CURRICULUM_LESSONS.find((c) => c.id === lesson.id);
+  const dateUnlocked = curriculumEntry ? isLessonDateUnlocked(curriculumEntry.unlockDate) : true;
+  if (!dateUnlocked) {
+    unlocked = false;
+  }
+
+  if (DEV_UNLOCK_ALL) {
+    unlocked = true;
+  }
+
+  const label = !dateUnlocked && !DEV_UNLOCK_ALL && curriculumEntry
+    ? `Mở khóa ngày ${curriculumEntry.unlockDateDisplay}`
+    : !unlocked
+      ? `Hoàn thành Bài ${lesson.index - 1} để mở khóa`
+      : completed
+        ? 'Đã xong cả bài'
+        : !videoUnlocked
+          ? `Còn ${studyTotal - studyDone} thẻ để mở Video`
+          : 'Đã mở Video · xem hết để xong bài';
 
   return {
     completed,
@@ -91,6 +111,72 @@ export function getUnlockedVideos(
   );
 }
 
+export interface CurriculumLessonProgress {
+  completed: boolean;
+  unlocked: boolean;
+  dateUnlocked: boolean;
+  isDraft: boolean;
+  studyDone: number;
+  studyTotal: number;
+  videoDone: boolean;
+  label: string;
+}
+
+export function getCurriculumLessonProgress(
+  lesson: LessonTemplate,
+  answers: Record<string, StudyAnswer>,
+  completedVideoIds: string[],
+  now: Date = new Date(),
+): CurriculumLessonProgress {
+  const dateUnlocked = isLessonDateUnlocked(lesson.unlockDate, now);
+  const isDraft = lesson.status === 'draft';
+
+  const questions = lesson.chapterId
+    ? STUDY_QUESTIONS.filter((q) => q.chapterId === lesson.chapterId)
+    : [];
+  const studyTotal = questions.length > 0 ? questions.length : lesson.studyQuestionSlots.length;
+  const studyDone = questions.filter((q) => isQuestionAnswered(q, answers[q.id])).length;
+  const videoDone = completedVideoIds.includes(lesson.videoId);
+  const completed = !isDraft && questions.length > 0 && studyDone === questions.length && videoDone;
+
+  let prevDone = true;
+  if (lesson.index > 1) {
+    const prev = CURRICULUM_LESSONS[lesson.index - 2];
+    if (prev && prev.status === 'ready' && prev.chapterId) {
+      const prevQs = STUDY_QUESTIONS.filter((q) => q.chapterId === prev.chapterId);
+      const prevStudyDone =
+        prevQs.length > 0 && prevQs.every((q) => isQuestionAnswered(q, answers[q.id]));
+      const prevVideoDone = completedVideoIds.includes(prev.videoId);
+      prevDone = prevStudyDone && prevVideoDone;
+    } else {
+      prevDone = false;
+    }
+  }
+
+  const unlocked = DEV_UNLOCK_ALL || (dateUnlocked && prevDone && !isDraft);
+
+  const label = completed
+    ? 'Đã xong cả bài'
+    : !dateUnlocked && !DEV_UNLOCK_ALL
+      ? `Mở ngày ${lesson.unlockDateDisplay}`
+      : isDraft
+        ? `Đang biên soạn · ${lesson.owner}`
+        : !prevDone && !DEV_UNLOCK_ALL
+          ? `Hoàn thành Bài ${lesson.index - 1} trước`
+          : `${studyDone}/${studyTotal} câu · ${videoDone ? 'Đã xem video' : 'Sẵn sàng học'}`;
+
+  return {
+    completed,
+    unlocked,
+    dateUnlocked,
+    isDraft,
+    studyDone,
+    studyTotal,
+    videoDone,
+    label,
+  };
+}
+
 export type EvaluationStatus = 'correct' | 'review' | 'reflection' | 'unanswered';
 
 export interface QuestionEvaluation {
@@ -106,7 +192,7 @@ export function evaluateQuestion(
     return { status: 'unanswered', label: 'Chưa trả lời' };
   }
   if (q.kind === 'reflection') {
-    return { status: 'reflection', label: 'Suy ngẫm' };
+    return { status: 'reflection', label: 'Chờ phản hồi' };
   }
   if (q.kind === 'choice' || q.kind === 'multi') {
     const selected = [...(ans?.selectedOptionIds ?? [])].sort();

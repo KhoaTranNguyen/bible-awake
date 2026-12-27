@@ -6,6 +6,7 @@ import { StudyPage } from './pages/StudyPage';
 import { VideoPage } from './pages/VideoPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RewindPage } from './pages/RewindPage';
+import { AdminPage } from './pages/AdminPage';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { useAppStore } from './store/useAppStore';
 
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/video" element={<VideoPage />} />
           <Route path="/rewind" element={<RewindPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <MobileBottomNav />

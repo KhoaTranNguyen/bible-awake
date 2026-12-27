@@ -1,4 +1,4 @@
-import { Moon, Sun, BookOpen, Lock } from 'lucide-react';
+import { Moon, Sun, BookOpen, Lock, SlidersHorizontal } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { ROADMAP_LESSONS } from '../data/seedData';
@@ -82,6 +82,19 @@ export function TopNav({ rightSlot }: TopNavProps) {
         {/* Right compact controls */}
         <div className="flex items-center gap-2 sm:gap-3">
           {rightSlot}
+
+          <button
+            type="button"
+            onClick={() => navigate('/admin')}
+            title="Quản lý lộ trình & video (Admin)"
+            aria-label="Mở trang quản trị"
+            className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
+            style={{
+              color: location.pathname === '/admin' ? 'var(--accent)' : 'var(--text-muted)',
+            }}
+          >
+            <SlidersHorizontal size={14} strokeWidth={1.8} />
+          </button>
 
           <button
             type="button"
