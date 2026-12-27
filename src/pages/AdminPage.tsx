@@ -24,6 +24,12 @@ import {
 import { TopNav } from '../components/TopNav';
 import { QuestionBuilder } from '../components/QuestionBuilder';
 import {
+  NT_BOOKS_CATALOG,
+  fetchBibleChapterVi,
+  getBookMeta,
+  type FetchedVerse,
+} from '../lib/bibleCatalog';
+import {
   REWIND_CHECKPOINTS,
   isLessonDateUnlocked,
   type CurriculumOwner,
@@ -70,39 +76,11 @@ function getDerivedStatus(lesson: MergedAdminLesson): DerivedStatus {
 
 const OWNERS: CurriculumOwner[] = ['Quân', 'Khoa', 'Giao'];
 
-const NT_BOOKS = [
-  'Ma-thi-ơ',
-  'Mác',
-  'Lu-ca',
-  'Giăng',
-  'Công vụ',
-  'Rô-ma',
-  'I Cô-rinh-tô',
-  'II Cô-rinh-tô',
-  'Ga-la-ti',
-  'Ê-phê-sô',
-  'Phi-líp',
-  'Cô-lô-se',
-  'I Tê-sa-lô-ni-ca',
-  'II Tê-sa-lô-ni-ca',
-  'I Ti-mô-thê',
-  'II Ti-mô-thê',
-  'Tít',
-  'Phi-lê-môn',
-  'Hê-bơ-rơ',
-  'Gia-cơ',
-  'I Phi-e-rơ',
-  'II Phi-e-rơ',
-  'I Giăng',
-  'II Giăng',
-  'III Giăng',
-  'Giu-đe',
-  'Khải-huyền',
-];
-
-function extractChapterInput(passageRef: string | null | undefined, book: string): string {
-  if (!passageRef) return '';
-  return passageRef.replace(book, '').trim();
+function extractChapterNumber(passageRef: string | null | undefined, book: string): number {
+  if (!passageRef) return 0;
+  const raw = passageRef.replace(book, '').trim();
+  const num = Number.parseInt(raw, 10);
+  return Number.isInteger(num) && num > 0 ? num : 0;
 }
 
 function formatDuration(sec?: number): string {
@@ -170,6 +148,9 @@ export function AdminPage() {
   const [pendingPatch, setPendingPatch] = useState<Partial<LessonDraftOverride>>({});
   const [savedFlash, setSavedFlash] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [biblePreview, setBiblePreview] = useState<FetchedVerse[] | null>(null);
+  const [bibleLoading, setBibleLoading] = useState(false);
+  const [bibleError, setBibleError] = useState<string | null>(null);
 
   const selectedLesson = useMemo(
     () => lessons.find((l) => l.id === selectedId) ?? lessons[0],
@@ -274,7 +255,28 @@ export function AdminPage() {
     setVideoUrlDraft(selectedLesson.youtubeUrl ?? '');
     setResolveErr(null);
     setResolveMsg(null);
+    setBiblePreview(null);
+    setBibleError(null);
   }, [selectedLesson.id, selectedLesson.youtubeUrl]);
+
+  const handlePreviewBible = async () => {
+    const ch = extractChapterNumber(displayLesson.passageRef, displayLesson.book);
+    if (!displayLesson.book || ch < 1) {
+      setBibleError('Hãy chọn cả Sách và Đoạn trước khi xem trước.');
+      return;
+    }
+    setBibleLoading(true);
+    setBibleError(null);
+    try {
+      const verses = await fetchBibleChapterVi(displayLesson.book, ch);
+      setBiblePreview(verses);
+    } catch (err) {
+      setBiblePreview(null);
+      setBibleError(err instanceof Error ? err.message : 'Không tải được văn bản Kinh Thánh.');
+    } finally {
+      setBibleLoading(false);
+    }
+  };
 
   const handleAddStage = () => {
     const created = addStage();
@@ -1062,13 +1064,29 @@ export function AdminPage() {
                       Sách
                     </span>
                     <select
-                      value={NT_BOOKS.includes(displayLesson.book) ? displayLesson.book : ''}
+                      value={getBookMeta(displayLesson.book) ? displayLesson.book : ''}
                       onChange={(e) => {
                         const nextBook = e.target.value;
-                        const ch = extractChapterInput(displayLesson.passageRef, displayLesson.book);
+                        const nextMeta = getBookMeta(nextBook);
+                        const prevCh = extractChapterNumber(
+                          displayLesson.passageRef,
+                          displayLesson.book,
+                        );
+                        const nextCh =
+                          nextMeta && prevCh >= 1 && prevCh <= nextMeta.chapters
+                            ? prevCh
+                            : nextMeta
+                              ? 1
+                              : 0;
+                        setBiblePreview(null);
+                        setBibleError(null);
                         stagePatch({
                           book: nextBook,
-                          passageRef: nextBook && ch ? `${nextBook} ${ch}` : nextBook || null,
+                          chapterId:
+                            nextMeta && nextCh > 0
+                              ? `${nextMeta.apiCode.toLowerCase()}-${nextCh}`
+                              : null,
+                          passageRef: nextBook && nextCh > 0 ? `${nextBook} ${nextCh}` : null,
                         });
                       }}
                       className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none cursor-pointer"
@@ -1079,9 +1097,9 @@ export function AdminPage() {
                       }}
                     >
                       <option value="">Chọn sách...</option>
-                      {NT_BOOKS.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
+                      {NT_BOOKS_CATALOG.map((b) => (
+                        <option key={b.apiCode} value={b.name}>
+                          {b.name}
                         </option>
                       ))}
                     </select>
@@ -1091,25 +1109,120 @@ export function AdminPage() {
                     <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                       Đoạn
                     </span>
-                    <input
-                      type="text"
-                      value={extractChapterInput(displayLesson.passageRef, displayLesson.book)}
-                      placeholder="vd: 10"
+                    <select
+                      disabled={!getBookMeta(displayLesson.book)}
+                      value={extractChapterNumber(displayLesson.passageRef, displayLesson.book) || ''}
                       onChange={(e) => {
-                        const ch = e.target.value.trim();
+                        const nextCh = Number(e.target.value);
+                        const meta = getBookMeta(displayLesson.book);
+                        setBiblePreview(null);
+                        setBibleError(null);
                         stagePatch({
+                          chapterId:
+                            meta && nextCh > 0
+                              ? `${meta.apiCode.toLowerCase()}-${nextCh}`
+                              : null,
                           passageRef:
-                            displayLesson.book && ch ? `${displayLesson.book} ${ch}` : null,
+                            displayLesson.book && nextCh > 0
+                              ? `${displayLesson.book} ${nextCh}`
+                              : null,
                         });
                       }}
-                      className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none"
+                      className="w-full px-3 py-2 rounded-xl border text-[13px] font-mono-ref outline-none cursor-pointer disabled:opacity-50"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
                         borderColor: 'var(--border-subtle)',
                         color: 'var(--text-primary)',
                       }}
-                    />
+                    >
+                      <option value="">Chọn đoạn...</option>
+                      {Array.from(
+                        { length: getBookMeta(displayLesson.book)?.chapters ?? 0 },
+                        (_, i) => i + 1,
+                      ).map((num) => (
+                        <option key={num} value={num}>
+                          Đoạn {num}
+                        </option>
+                      ))}
+                    </select>
                   </label>
+
+                  {/* Live Bible Preview Trigger + Panel */}
+                  <div className="sm:col-span-2 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
+                        Nguồn: <span className="font-mono-ref">vie_1934 · bible.helloao.org</span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          bibleLoading ||
+                          !getBookMeta(displayLesson.book) ||
+                          extractChapterNumber(displayLesson.passageRef, displayLesson.book) < 1
+                        }
+                        onClick={handlePreviewBible}
+                        className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-85"
+                        style={{
+                          backgroundColor: 'var(--bg-canvas)',
+                          borderColor: 'var(--accent)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        {bibleLoading ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <BookOpen size={12} />
+                        )}
+                        Xem trước Kinh Thánh
+                      </button>
+                    </div>
+
+                    {bibleError && (
+                      <p
+                        className="text-[12px] px-3 py-2 rounded-xl border"
+                        style={{
+                          backgroundColor: 'var(--bg-panel)',
+                          borderColor: 'var(--accent)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {bibleError}
+                      </p>
+                    )}
+
+                    {biblePreview && (
+                      <div
+                        className="rounded-xl border p-4 max-h-60 overflow-y-auto space-y-2"
+                        style={{
+                          backgroundColor: 'var(--bg-quote)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                      >
+                        <p
+                          className="font-mono-ref text-[10.5px] uppercase tracking-[0.14em]"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {displayLesson.passageRef} · {biblePreview.length} câu
+                        </p>
+                        <div
+                          className="font-serif-bible text-[13.5px] leading-relaxed space-y-1.5"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {biblePreview.map((v) => (
+                            <p key={v.verse}>
+                              <sup
+                                className="font-mono-ref text-[10px] mr-1"
+                                style={{ color: 'var(--accent)' }}
+                              >
+                                {v.verse}
+                              </sup>
+                              {v.vi}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   <label className="space-y-1 block sm:col-span-2">
                     <span className="text-[11.5px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
