@@ -1,6 +1,7 @@
 import { Moon, Sun, BookOpen, Lock, SlidersHorizontal } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
+import { useAuth } from '../context/AuthContext';
 import { ROADMAP_LESSONS } from '../data/seedData';
 import { getLessonProgress } from '../lib/progress';
 import { PilgrimAvatar } from './PilgrimAvatar';
@@ -10,13 +11,14 @@ interface TopNavProps {
 }
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Lộ trình' },
+  { to: '/roadmap', label: 'Lộ trình' },
   { to: '/study', label: 'Đọc' },
   { to: '/video', label: 'Video' },
 ];
 
 export function TopNav({ rightSlot }: TopNavProps) {
   const { theme, cycleTheme, profile, activeLessonId, answers, completedVideoIds } = useAppStore();
+  const { isStaff } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const isProfile = location.pathname === '/profile';
@@ -40,7 +42,7 @@ export function TopNav({ rightSlot }: TopNavProps) {
         {/* Brand */}
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/roadmap')}
           className="font-serif-bible text-sm font-semibold tracking-[0.06em] uppercase whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
           style={{ color: 'var(--text-primary)' }}
         >
@@ -83,18 +85,20 @@ export function TopNav({ rightSlot }: TopNavProps) {
         <div className="flex items-center gap-2 sm:gap-3">
           {rightSlot}
 
-          <button
-            type="button"
-            onClick={() => navigate('/admin')}
-            title="Quản lý lộ trình & video (Admin)"
-            aria-label="Mở trang quản trị"
-            className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
-            style={{
-              color: location.pathname === '/admin' ? 'var(--accent)' : 'var(--text-muted)',
-            }}
-          >
-            <SlidersHorizontal size={14} strokeWidth={1.8} />
-          </button>
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              title="Quản lý lộ trình & video (Admin/Mod)"
+              aria-label="Mở trang quản trị"
+              className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
+              style={{
+                color: location.pathname === '/admin' ? 'var(--accent)' : 'var(--text-muted)',
+              }}
+            >
+              <SlidersHorizontal size={14} strokeWidth={1.8} />
+            </button>
+          )}
 
           <button
             type="button"

@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
+import { handleCognitoCallback, isAwsConfigured } from '../lib/awsAuth';
+import { awsApi, isAwsApiConfigured } from '../lib/apiClient';
 import { QuestionBuilder } from '../components/QuestionBuilder';
 import { TeamPermissionsPanel } from '../components/TeamPermissionsPanel';
 import {
@@ -123,8 +125,66 @@ export function AdminPage() {
   const [editingRewindStage, setEditingRewindStage] = useState<number | null>(null);
   const { members, currentMemberId } = useTeamStore();
   const currentUser = members.find((m) => m.id === currentMemberId) ?? members[0];
-  const isAdmin = currentUser.role === 'admin';
-  const perms = getEffectivePermissions(currentUser);
+  const [authState, setAuthState] = useState<'loading' | 'signed-out' | 'authorized' | 'forbidden'>(
+    () => (isAwsConfigured ? 'loading' : 'authorized'),
+  );
+  const [remoteMe, setRemoteMe] = useState<{
+    email: string;
+    role: 'admin' | 'mod' | 'learner';
+    name?: string;
+    permissions: ReturnType<typeof getEffectivePermissions> | null;
+  } | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAwsConfigured) return;
+    let cancelled = false;
+    setAuthState('loading');
+    setAuthError(null);
+    handleCognitoCallback()
+      .then((session) => {
+        if (cancelled) return null;
+        if (!session) {
+          setAuthState('signed-out');
+          setRemoteMe(null);
+          return null;
+        }
+        if (!isAwsApiConfigured) {
+          setAuthState('forbidden');
+          setAuthError('Thiếu cấu hình VITE_API_URL.');
+          return null;
+        }
+        return awsApi.getMe();
+      })
+      .then((me) => {
+        if (cancelled || !me) return;
+        const normalized = {
+          email: me.email,
+          role: me.role,
+          name: me.name,
+          permissions: me.permissions
+            ? (me.permissions as unknown as ReturnType<typeof getEffectivePermissions>)
+            : null,
+        };
+        setRemoteMe(normalized);
+        setAuthState(me.role === 'admin' || me.role === 'mod' ? 'authorized' : 'forbidden');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setAuthError(err instanceof Error ? err.message : 'Không xác thực được quyền truy cập.');
+        setAuthState('forbidden');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isAdmin =
+    isAwsConfigured && remoteMe ? remoteMe.role === 'admin' : currentUser.role === 'admin';
+  const perms =
+    isAwsConfigured && remoteMe?.permissions
+      ? remoteMe.permissions
+      : getEffectivePermissions(currentUser);
 
   const allMergedLessons = useMemo(
     () => getAllMergedLessons(overrides, customLessons),
@@ -387,20 +447,81 @@ export function AdminPage() {
     }
   };
 
+  if (isAwsConfigured && authState !== 'authorized') {
+    return (
+      <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+        <TopNav rightSlot={<GoogleAuthButton />} />
+        <main className="flex-1 flex items-center justify-center px-4 py-12">
+          <div
+            className="w-full max-w-md rounded-2xl border p-6 sm:p-8 text-center space-y-4"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div
+              className="mx-auto w-11 h-11 rounded-full flex items-center justify-center"
+              style={{
+                backgroundColor: authState === 'forbidden' ? 'var(--bg-panel)' : 'var(--accent-soft)',
+                color: authState === 'forbidden' ? 'var(--text-muted)' : 'var(--accent)',
+              }}
+            >
+              {authState === 'loading' ? (
+                <Loader2 size={20} className="animate-spin" />
+              ) : (
+                <ShieldCheck size={20} />
+              )}
+            </div>
+
+            {authState === 'loading' && (
+              <>
+                <h1 className="font-serif-bible text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Đang kiểm tra quyền biên soạn...
+                </h1>
+                <p className="text-[13px]" style={{ color: 'var(--text-subtle)' }}>
+                  Xác thực tài khoản Google với hệ thống.
+                </p>
+              </>
+            )}
+
+            {authState === 'signed-out' && (
+              <>
+                <h1 className="font-serif-bible text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Trang quản trị yêu cầu đăng nhập
+                </h1>
+                <p className="text-[13px]" style={{ color: 'var(--text-subtle)' }}>
+                  Đăng nhập bằng tài khoản Gmail Admin hoặc Mod để truy cập trình biên soạn lộ trình.
+                </p>
+                <div className="pt-2 flex justify-center">
+                  <GoogleAuthButton />
+                </div>
+              </>
+            )}
+
+            {authState === 'forbidden' && (
+              <>
+                <h1 className="font-serif-bible text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Chưa có quyền biên soạn
+                </h1>
+                <p className="text-[13px]" style={{ color: 'var(--text-subtle)' }}>
+                  {authError
+                    ? authError
+                    : `Tài khoản ${remoteMe?.email ?? ''} chưa được Admin cấp quyền truy cập trang quản trị.`}
+                </p>
+                <div className="pt-2 flex justify-center">
+                  <GoogleAuthButton />
+                </div>
+              </>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
-      <TopNav
-        rightSlot={
-          <GoogleAuthButton
-            onAccountChanged={(nextId) => {
-              const nextUser = members.find((m) => m.id === nextId);
-              if (nextUser?.role !== 'admin' && viewMode === 'team') {
-                setViewMode('stages');
-              }
-            }}
-          />
-        }
-      />
+      <TopNav rightSlot={<GoogleAuthButton />} />
 
       <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-6 pb-20">
         {/* Generalized Evergreen Header */}

@@ -496,7 +496,7 @@ export function ProfilePage() {
 
                 <button
                   type="button"
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/roadmap')}
                   className="inline-flex items-center gap-1 text-[13px] font-medium cursor-pointer hover:opacity-75 transition-opacity"
                   style={{ color: 'var(--accent)' }}
                 >

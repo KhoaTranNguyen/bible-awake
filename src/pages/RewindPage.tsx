@@ -65,7 +65,7 @@ export function RewindPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        navigate('/');
+        navigate('/roadmap');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -152,7 +152,7 @@ export function RewindPage() {
       refLabel: pickedSnippet.refLabel,
       text: pickedSnippet.text,
     });
-    navigate('/');
+    navigate('/roadmap');
   };
 
   const handleOpenDeckReplay = () => {
@@ -174,7 +174,7 @@ export function RewindPage() {
             </span>
             <button
               type="button"
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/roadmap')}
               title="Đóng và về lộ trình (Esc)"
               aria-label="Đóng trang Nhìn lại và quay về lộ trình"
               className="w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
@@ -223,7 +223,7 @@ export function RewindPage() {
 
               <button
                 type="button"
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/roadmap')}
                 title="Đóng (Esc)"
                 aria-label="Đóng"
                 className="w-8 h-8 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-opacity hover:opacity-75"
@@ -361,7 +361,7 @@ export function RewindPage() {
 
               <button
                 type="button"
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/roadmap')}
                 className="tactile-btn inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold px-5 py-2.5 rounded-full cursor-pointer"
               >
                 Về lộ trình
@@ -404,7 +404,7 @@ export function RewindPage() {
 
               <button
                 type="button"
-                onClick={() => (isRepeatVisit ? setViewMode('summary') : navigate('/'))}
+                onClick={() => (isRepeatVisit ? setViewMode('summary') : navigate('/roadmap'))}
                 title={isRepeatVisit ? 'Quay lại bản tóm tắt' : 'Thoát về lộ trình (Esc)'}
                 aria-label={isRepeatVisit ? 'Quay lại bản tóm tắt' : 'Thoát về lộ trình'}
                 className="w-7 h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-opacity hover:opacity-75"
@@ -748,7 +748,7 @@ export function RewindPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => (isRepeatVisit ? setViewMode('summary') : navigate('/'))}
+                    onClick={() => (isRepeatVisit ? setViewMode('summary') : navigate('/roadmap'))}
                     className="text-[13px] cursor-pointer hover:opacity-75"
                     style={{ color: 'var(--text-muted)' }}
                   >

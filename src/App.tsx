@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
+import { AuthProvider } from './context/AuthContext';
+import { RequireAuth, RequireStaff } from './components/RouteGuard';
+import { LandingPage } from './pages/LandingPage';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { StudyPage } from './pages/StudyPage';
 import { VideoPage } from './pages/VideoPage';
@@ -19,18 +22,63 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<RoadmapPage />} />
-          <Route path="/study" element={<StudyPage />} />
-          <Route path="/video" element={<VideoPage />} />
-          <Route path="/rewind" element={<RewindPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <MobileBottomNav />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route
+              path="/roadmap"
+              element={
+                <RequireAuth>
+                  <RoadmapPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/study"
+              element={
+                <RequireAuth>
+                  <StudyPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/video"
+              element={
+                <RequireAuth>
+                  <VideoPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/rewind"
+              element={
+                <RequireAuth>
+                  <RewindPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <RequireAuth>
+                  <ProfilePage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <RequireStaff>
+                  <AdminPage />
+                </RequireStaff>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <MobileBottomNav />
+        </BrowserRouter>
+      </AuthProvider>
     </MotionConfig>
   );
 }

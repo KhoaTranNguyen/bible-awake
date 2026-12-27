@@ -1,18 +1,20 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { BookOpen, Lock, Map, Play, User } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { ROADMAP_LESSONS } from '../data/seedData';
 import { getLessonProgress } from '../lib/progress';
 
 const ITEMS = [
-  { to: '/', label: 'Lộ trình', icon: Map, end: true },
+  { to: '/roadmap', label: 'Lộ trình', icon: Map, end: true },
   { to: '/study', label: 'Đọc', icon: BookOpen, end: false },
   { to: '/video', label: 'Video', icon: Play, end: false },
   { to: '/profile', label: 'Hồ sơ', icon: User, end: false },
 ];
 
 export function MobileBottomNav() {
+  const location = useLocation();
   const { activeLessonId, answers, completedVideoIds } = useAppStore();
+  if (location.pathname === '/') return null;
   const currentLesson =
     ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[0];
   const isVideoLocked = !getLessonProgress(currentLesson, answers, completedVideoIds).videoUnlocked;

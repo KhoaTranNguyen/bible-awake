@@ -520,7 +520,7 @@ export function VideoPage() {
           ) : isVideoReadOnly ? (
             <button
               type="button"
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/roadmap')}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
               Về lộ trình
@@ -754,7 +754,7 @@ export function VideoPage() {
       primaryActionLabel="Về lộ trình"
       primaryActionIcon={<ArrowRight size={14} strokeWidth={2} />}
       reflectionNote="Câu trả lời đã lưu. Tụi mình sẽ xem và phản hồi sớm."
-      onPrimaryAction={() => navigate('/')}
+      onPrimaryAction={() => navigate('/roadmap')}
     />
   ) : (
     flashcardPane
