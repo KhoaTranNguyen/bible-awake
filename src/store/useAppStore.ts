@@ -43,6 +43,8 @@ interface AppState {
   completedVideoIds: string[];
   submittedStudyChapterIds: string[];
   submittedVideoIds: string[];
+  rewindCompleted: boolean;
+  rewindAnchor: { chapterId: string; refLabel: string; text: string } | null;
   highlights: Record<string, boolean>;
   answers: Record<string, StudyAnswer>;
   videoAnswers: Record<string, StudyAnswer>;
@@ -62,6 +64,7 @@ interface AppState {
   markVideoCompleted: (videoId: string) => void;
   submitStudyChapter: (chapterId: string) => void;
   submitVideoQuestions: (videoId: string) => void;
+  completeRewind: (anchor: { chapterId: string; refLabel: string; text: string }) => void;
   toggleHighlight: (chapterId: string, verse: number) => void;
   updateAnswerText: (questionId: string, text: string) => void;
   setAnswerOptions: (questionId: string, optionIds: string[]) => void;
@@ -91,6 +94,8 @@ export const useAppStore = create<AppState>()(
       completedVideoIds: [],
       submittedStudyChapterIds: [],
       submittedVideoIds: [],
+      rewindCompleted: false,
+      rewindAnchor: null,
       highlights: { 'rom-10:9': true },
       answers: {},
       videoAnswers: {},
@@ -139,6 +144,7 @@ export const useAppStore = create<AppState>()(
                   : [...s.completedVideoIds, videoId],
               },
         ),
+      completeRewind: (anchor) => set({ rewindCompleted: true, rewindAnchor: anchor }),
       toggleHighlight: (chapterId, verse) =>
         set((s) => {
           const key = `${chapterId}:${verse}`;
@@ -250,6 +256,6 @@ export const useAppStore = create<AppState>()(
         })),
       setActiveVideoId: (activeVideoId) => set({ activeVideoId }),
     }),
-    { name: 'bible-study-app-v4' },
+    { name: 'bible-study-app-v5' },
   ),
 );

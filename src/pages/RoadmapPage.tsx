@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Check, Lock, Play, ArrowRight } from 'lucide-react';
+import { BookOpen, Check, Lock, Play, ArrowRight, Sparkles } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
 import { ROADMAP_LESSONS } from '../data/seedData';
@@ -15,6 +15,8 @@ const NODE_COORDS = [
 
 const CURVE_PATH =
   'M 175 92 C 308 134, 344 198, 305 248 C 266 298, 152 336, 185 404';
+const REWIND_COORD = { x: 292, y: 540 };
+const REWIND_PATH = 'M 185 404 C 216 472, 314 486, 292 540';
 
 interface DustPuff {
   id: number;
@@ -30,6 +32,7 @@ export function RoadmapPage() {
     activeLessonId,
     answers,
     completedVideoIds,
+    rewindCompleted,
     setActiveLessonId,
     setActiveChapterId,
     setActiveVideoId,
@@ -170,6 +173,7 @@ export function RoadmapPage() {
   };
 
   const completedCount = countCompletedLessons(answers, completedVideoIds);
+  const rewindUnlocked = completedCount >= ROADMAP_LESSONS.length;
   const activeLesson = ROADMAP_LESSONS[activeIdx];
   const activeProgress = getLessonProgress(activeLesson, answers, completedVideoIds);
   const progressPct = Math.round((completedCount / ROADMAP_LESSONS.length) * 100);
@@ -220,9 +224,9 @@ export function RoadmapPage() {
         <div className="relative mx-auto max-w-[680px]">
           <div className="relative mx-auto w-full max-w-[460px]">
             <svg
-              viewBox="0 0 480 490"
+              viewBox="0 0 480 620"
               className="w-full h-auto block select-none overflow-visible"
-              aria-label="Sơ đồ lộ trình 3 bài học mẫu"
+              aria-label="Sơ đồ lộ trình 3 bài học mẫu và trạm Rewind"
             >
               <path
                 d={CURVE_PATH}
@@ -231,6 +235,15 @@ export function RoadmapPage() {
                 strokeWidth="3.5"
                 strokeLinecap="round"
                 strokeDasharray="2 9"
+              />
+              <path
+                d={REWIND_PATH}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray="3 8"
+                opacity={rewindUnlocked ? 0.75 : 0.3}
               />
 
               {dusts.map((d) => (
@@ -354,6 +367,93 @@ export function RoadmapPage() {
                   </g>
                 );
               })}
+
+              {/* Rounded Diamond Rewind Milestone Node after every 3 lessons */}
+              <g
+                className={rewindUnlocked ? 'cursor-pointer' : 'cursor-not-allowed opacity-65'}
+                onClick={() => {
+                  if (!rewindUnlocked) {
+                    setBubble('Xong cả 3 bài để mở Rewind nha! ✨');
+                    triggerJump();
+                    return;
+                  }
+                  navigate('/rewind');
+                }}
+              >
+                {rewindUnlocked && !rewindCompleted && (
+                  <circle
+                    cx={REWIND_COORD.x}
+                    cy={REWIND_COORD.y}
+                    r={44}
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeWidth="1.5"
+                    className="halo-ring"
+                  />
+                )}
+                <rect
+                  x={REWIND_COORD.x - 24}
+                  y={REWIND_COORD.y - 24}
+                  width="48"
+                  height="48"
+                  rx="13"
+                  transform={`rotate(45 ${REWIND_COORD.x} ${REWIND_COORD.y})`}
+                  fill={
+                    rewindCompleted
+                      ? 'var(--sage)'
+                      : rewindUnlocked
+                        ? 'var(--accent)'
+                        : 'var(--bg-panel)'
+                  }
+                  stroke={
+                    rewindCompleted
+                      ? 'var(--sage)'
+                      : rewindUnlocked
+                        ? 'var(--accent-lip)'
+                        : 'var(--path-line)'
+                  }
+                  strokeWidth="2.2"
+                />
+                <foreignObject
+                  x={REWIND_COORD.x - 11}
+                  y={REWIND_COORD.y - 11}
+                  width="22"
+                  height="22"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  <div
+                    className="w-full h-full flex items-center justify-center"
+                    style={{ color: rewindUnlocked || rewindCompleted ? '#FAF9F6' : 'var(--text-subtle)' }}
+                  >
+                    {rewindCompleted ? (
+                      <Check size={16} strokeWidth={2.5} />
+                    ) : rewindUnlocked ? (
+                      <Sparkles size={16} strokeWidth={2} />
+                    ) : (
+                      <Lock size={14} strokeWidth={2} />
+                    )}
+                  </div>
+                </foreignObject>
+                <text
+                  x={REWIND_COORD.x - 52}
+                  y={REWIND_COORD.y - 8}
+                  textAnchor="end"
+                  fontSize="14.5"
+                  fontWeight="600"
+                  fill="var(--text-primary)"
+                >
+                  Rewind · Chặng 1
+                </text>
+                <text
+                  x={REWIND_COORD.x - 52}
+                  y={REWIND_COORD.y + 10}
+                  textAnchor="end"
+                  fontSize="12"
+                  fill={rewindCompleted ? 'var(--sage)' : 'var(--text-muted)'}
+                >
+                  {rewindCompleted ? 'Xem lại Câu Neo' : rewindUnlocked ? 'Ba bước đi, một sợi chỉ' : 'Mở sau Bài 3'}
+                </text>
+              </g>
             </svg>
 
             {/* Animated SVG Pilgrim Character */}
@@ -361,7 +461,7 @@ export function RoadmapPage() {
               className="absolute pointer-events-auto cursor-pointer select-none"
               style={{
                 left: `${(walkerPos.x / 480) * 100}%`,
-                top: `${(walkerPos.y / 490) * 100}%`,
+                top: `${(walkerPos.y / 620) * 100}%`,
                 width: '78px',
               }}
               onClick={triggerJump}

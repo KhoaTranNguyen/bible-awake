@@ -5,6 +5,7 @@ import { RoadmapPage } from './pages/RoadmapPage';
 import { StudyPage } from './pages/StudyPage';
 import { VideoPage } from './pages/VideoPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RewindPage } from './pages/RewindPage';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { useAppStore } from './store/useAppStore';
 
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/" element={<RoadmapPage />} />
           <Route path="/study" element={<StudyPage />} />
           <Route path="/video" element={<VideoPage />} />
+          <Route path="/rewind" element={<RewindPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
