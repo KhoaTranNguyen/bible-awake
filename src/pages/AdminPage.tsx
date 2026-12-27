@@ -25,8 +25,8 @@ import {
 import { TopNav } from '../components/TopNav';
 import {
   REWIND_CHECKPOINTS,
+  isLessonDateUnlocked,
   type CurriculumOwner,
-  type LessonContentStatus,
 } from '../data/curriculumTemplate';
 import {
   getAllMergedLessons,
@@ -39,7 +39,29 @@ import type { QuestionKind } from '../types';
 type EditorTab = 'info' | 'video' | 'questions';
 type AdminViewMode = 'editor' | 'stages';
 type OwnerFilter = 'all' | CurriculumOwner;
-type StatusFilter = 'all' | LessonContentStatus;
+type DerivedStatus = 'untouched' | 'draft' | 'ready';
+type StatusFilter = 'all' | DerivedStatus;
+
+const STATUS_META: Record<DerivedStatus, { label: string; bg: string; color: string }> = {
+  untouched: { label: 'Chưa edit', bg: 'var(--bg-panel)', color: 'var(--text-subtle)' },
+  draft: { label: 'Bản nháp', bg: 'var(--accent-soft)', color: 'var(--accent)' },
+  ready: { label: 'Sẵn sàng học', bg: 'var(--sage-soft)', color: 'var(--sage)' },
+};
+
+function getDerivedStatus(lesson: MergedAdminLesson): DerivedStatus {
+  const hasContent =
+    lesson.status === 'ready' ||
+    (Boolean(lesson.passageRef) &&
+      Boolean(lesson.youtubeId) &&
+      lesson.studyQuestions.some((q) => q.prompt.trim().length > 0));
+  if (hasContent && isLessonDateUnlocked(lesson.unlockDate)) {
+    return 'ready';
+  }
+  if (lesson.hasOverride || lesson.status === 'ready') {
+    return 'draft';
+  }
+  return 'untouched';
+}
 
 const OWNERS: CurriculumOwner[] = ['Quân', 'Khoa', 'Giao'];
 const QUESTION_KINDS: { value: QuestionKind; label: string }[] = [
@@ -119,15 +141,15 @@ export function AdminPage() {
   );
 
   const stats = useMemo(() => {
-    const ready = lessons.filter((l) => l.status === 'ready').length;
+    const ready = lessons.filter((l) => getDerivedStatus(l) === 'ready').length;
+    const draft = lessons.filter((l) => getDerivedStatus(l) === 'draft').length;
     const withVideo = lessons.filter((l) => Boolean(l.youtubeId)).length;
-    const edited = lessons.filter((l) => l.hasOverride).length;
     return {
       total: lessons.length,
       stages: allCheckpoints.length,
       ready,
+      draft,
       withVideo,
-      edited,
     };
   }, [lessons, allCheckpoints]);
 
@@ -151,7 +173,7 @@ export function AdminPage() {
         const stageLessons = lessons.filter((l) => {
           if (l.stage !== cp.stage) return false;
           if (ownerFilter !== 'all' && l.owner !== ownerFilter) return false;
-          if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+          if (statusFilter !== 'all' && getDerivedStatus(l) !== statusFilter) return false;
           if (q) {
             const hay =
               `${l.index} ${l.topic} ${l.book} ${l.principleCode} ${l.owner} ${l.passageRef ?? ''}`.toLowerCase();
@@ -706,8 +728,9 @@ export function AdminPage() {
             }}
           >
             <option value="all">Mọi trạng thái</option>
-            <option value="ready">Sẵn sàng</option>
+            <option value="untouched">Chưa edit</option>
             <option value="draft">Bản nháp</option>
+            <option value="ready">Sẵn sàng học</option>
           </select>
         </div>
 
@@ -801,9 +824,15 @@ export function AdminPage() {
                               <User size={9} />
                               {lesson.owner}
                             </span>
-                            <span className="flex items-center gap-1 text-[10px]" style={{ color: isReady ? 'var(--sage)' : 'var(--text-subtle)' }}>
+                            <span
+                              className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+                              style={{
+                                backgroundColor: STATUS_META[getDerivedStatus(lesson)].bg,
+                                color: STATUS_META[getDerivedStatus(lesson)].color,
+                              }}
+                            >
                               {lesson.youtubeId && <Film size={10} />}
-                              {isReady ? 'Sẵn sàng' : 'Nháp'}
+                              {STATUS_META[getDerivedStatus(lesson)].label}
                             </span>
                           </div>
                         </button>
@@ -1048,46 +1077,37 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                {/* Status Toggle */}
-                <div className="space-y-1.5">
-                  <span className="text-[11.5px] font-semibold block" style={{ color: 'var(--text-muted)' }}>
-                    Trạng thái phát hành
-                  </span>
-                  <div className="flex gap-2">
-                    {(
-                      [
-                        { id: 'draft', label: 'Bản nháp' },
-                        { id: 'ready', label: 'Sẵn sàng học' },
-                      ] as const
-                    ).map((s) => {
-                      const active = selectedLesson.status === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => updateLesson(selectedLesson.id, { status: s.id })}
-                          className="px-4 py-1.5 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors"
-                          style={{
-                            backgroundColor:
-                              active && s.id === 'ready'
-                                ? 'var(--sage)'
-                                : active
-                                  ? 'var(--accent)'
-                                  : 'var(--bg-panel)',
-                            borderColor:
-                              active && s.id === 'ready'
-                                ? 'var(--sage)'
-                                : active
-                                  ? 'var(--accent)'
-                                  : 'var(--border-subtle)',
-                            color: active ? '#FAF9F6' : 'var(--text-muted)',
-                          }}
-                        >
-                          {s.label}
-                        </button>
-                      );
-                    })}
+                {/* Auto-derived Status (no manual toggle needed) */}
+                <div
+                  className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                  style={{
+                    backgroundColor: 'var(--bg-panel)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="space-y-0.5">
+                    <span className="text-[11.5px] font-semibold block" style={{ color: 'var(--text-muted)' }}>
+                      Trạng thái (tự động)
+                    </span>
+                    <span className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
+                      {getDerivedStatus(selectedLesson) === 'ready'
+                        ? 'Đã đến ngày mở khóa và có đủ nội dung.'
+                        : getDerivedStatus(selectedLesson) === 'draft'
+                          ? `Đang biên soạn · tự mở ngày ${selectedLesson.unlockDateDisplay}.`
+                          : `Chưa ai chỉnh sửa · lịch mở ngày ${selectedLesson.unlockDateDisplay}.`}
+                    </span>
                   </div>
+                  {(() => {
+                    const meta = STATUS_META[getDerivedStatus(selectedLesson)];
+                    return (
+                      <span
+                        className="text-[11.5px] font-semibold px-3 py-1 rounded-full whitespace-nowrap"
+                        style={{ backgroundColor: meta.bg, color: meta.color }}
+                      >
+                        {meta.label}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             )}
