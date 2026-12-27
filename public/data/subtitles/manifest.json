@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T13:57:33.892Z",
+  "updatedAt": "2026-12-27T14:35:35.370Z",
   "videos": {
     "9RU98lyPmSQ": {
       "youtubeId": "9RU98lyPmSQ",
@@ -17,6 +17,23 @@
       "vttBytes": 27022,
       "storedBy": "local-public",
       "resolvedAt": "2026-12-27T13:57:33.891Z"
+    },
+    "X83wKEcEwQE": {
+      "youtubeId": "X83wKEcEwQE",
+      "youtubeUrl": "https://youtu.be/X83wKEcEwQE",
+      "title": "Lu-ca - Nguyên Tắc 49. SỰ TỂ TRỊ CỦA ĐỨC CHÚA TRỜI",
+      "channel": "Life Essentials in Vietnamese",
+      "durationSec": 878,
+      "uploadDate": "20241226",
+      "thumbnailUrl": "https://i.ytimg.com/vi_webp/X83wKEcEwQE/maxresdefault.webp",
+      "hasManualViSub": true,
+      "hasAutoViSub": true,
+      "subtitleSource": "manual",
+      "vttUrl": "/data/subtitles/X83wKEcEwQE.vi.vtt",
+      "vttPath": "/mnt/DATA/VSCode/BibleStudyWebsite/public/data/subtitles/X83wKEcEwQE.vi.vtt",
+      "vttBytes": 21259,
+      "storedBy": "local-public",
+      "resolvedAt": "2026-12-27T14:35:35.369Z"
     }
   }
 }
