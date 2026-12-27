@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, BookOpen, Check, Pause, Play, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Lock, Pause, Play, Plus, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
-import { VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
+import { PilgrimAvatar } from '../components/PilgrimAvatar';
+import { ROADMAP_LESSONS, VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
+import { getLessonProgress, getUnlockedVideos } from '../lib/progress';
 import {
   extractYouTubeId,
   formatTimestamp,
@@ -60,6 +62,10 @@ export function VideoPage() {
     activeVideoQuestionId,
     setActiveVideoQuestionId,
     setActiveChapterId,
+    setActiveQuestionId,
+    answers,
+    completedVideoIds,
+    profile,
   } = useAppStore();
 
   const allVideos = useMemo(() => [...customVideos, ...VIDEO_LESSONS], [customVideos]);
@@ -72,6 +78,11 @@ export function VideoPage() {
   }, [searchParams, allVideos, setActiveVideoId]);
 
   const video = allVideos.find((v) => v.id === activeVideoId) ?? allVideos[0];
+  const isCustomVideo = video.id.startsWith('custom-');
+  const linkedLesson = ROADMAP_LESSONS.find((l) => l.videoId === video.id) ?? ROADMAP_LESSONS[0];
+  const linkedProgress = getLessonProgress(linkedLesson, answers, completedVideoIds);
+  const isCurrentVideoLocked = !isCustomVideo && !linkedProgress.videoUnlocked;
+  const unlockedVideos = getUnlockedVideos(answers, completedVideoIds);
 
   const videoQuestions = useMemo(() => {
     const list = VIDEO_QUESTIONS.filter((q) => q.videoId === video.id);
@@ -161,6 +172,7 @@ export function VideoPage() {
 
   // Load YouTube IFrame API smoothly
   useEffect(() => {
+    if (isCurrentVideoLocked) return;
     let mounted = true;
 
     const createPlayer = () => {
@@ -225,7 +237,7 @@ export function VideoPage() {
         playerRef.current = null;
       }
     };
-  }, [video.youtubeId, video.id, isDesktop, mobileTab, markVideoCompleted]);
+  }, [video.youtubeId, video.id, isDesktop, mobileTab, isCurrentVideoLocked, markVideoCompleted]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -736,8 +748,123 @@ export function VideoPage() {
         }
       />
 
-      {/* Render ONLY ONE live player host (desktop split-pane OR mobile active tab) */}
-      {isDesktop ? (
+      {/* Friendly inline Lock Gate when video is locked (still lets user review previously unlocked videos) */}
+      {isCurrentVideoLocked ? (
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-10 sm:py-16 pb-24 flex flex-col items-center justify-center">
+          <div
+            className="w-full max-w-[460px] rounded-3xl border-[1.5px] p-7 sm:p-9 text-center space-y-5"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-popover)',
+            }}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <div
+                className="px-3.5 py-1.5 rounded-2xl border text-[12.5px] font-medium"
+                style={{
+                  backgroundColor: 'var(--bg-panel)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                Đọc xong {linkedLesson.subtitle} đã rồi xem video nha!
+              </div>
+              <PilgrimAvatar outfit={profile.outfit} size={118} />
+            </div>
+
+            <div className="space-y-1.5">
+              <p
+                className="inline-flex items-center gap-1.5 font-mono-ref text-[11px] uppercase tracking-[0.14em]"
+                style={{ color: 'var(--accent)' }}
+              >
+                <Lock size={12} strokeWidth={2.2} />
+                Video đang tạm khóa
+              </p>
+              <h1
+                className="font-serif-bible text-2xl font-semibold"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {linkedLesson.title}
+              </h1>
+              <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                {linkedProgress.unlocked
+                  ? `Bạn đã trả lời ${linkedProgress.studyDone}/${linkedProgress.studyTotal} thẻ câu hỏi đọc. Hoàn thành phần còn lại để mở khóa video này.`
+                  : `Hãy hoàn thành Bài ${linkedLesson.index - 1} trước để mở khóa bài học này.`}
+              </p>
+            </div>
+
+            {/* Thin progress bar */}
+            <div
+              className="w-full h-2 rounded-full overflow-hidden"
+              style={{ backgroundColor: 'var(--bg-panel)' }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${linkedProgress.studyTotal > 0 ? Math.round((linkedProgress.studyDone / linkedProgress.studyTotal) * 100) : 0}%`,
+                  backgroundColor: 'var(--accent)',
+                }}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const targetLesson = linkedProgress.unlocked
+                  ? linkedLesson
+                  : ROADMAP_LESSONS.find((l) => l.index === linkedLesson.index - 1) ?? ROADMAP_LESSONS[0];
+                const targetProgress = getLessonProgress(targetLesson, answers, completedVideoIds);
+                setActiveChapterId(targetLesson.chapterId);
+                if (targetProgress.firstUnansweredQuestionId) {
+                  setActiveQuestionId(targetProgress.firstUnansweredQuestionId);
+                }
+                navigate(`/study?chapter=${targetLesson.chapterId}`);
+              }}
+              className="tactile-btn w-full inline-flex items-center justify-center gap-1.5 text-[13.5px] font-semibold px-5 py-2.5 rounded-full cursor-pointer"
+            >
+              Quay lại thẻ câu hỏi còn thiếu
+              <ArrowRight size={15} strokeWidth={2} />
+            </button>
+
+            {unlockedVideos.length > 0 && (
+              <div
+                className="pt-4 mt-2 border-t text-left space-y-2"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <p
+                  className="font-mono-ref text-[10.5px] uppercase tracking-[0.14em]"
+                  style={{ color: 'var(--text-subtle)' }}
+                >
+                  Video đã mở (Ôn tập)
+                </p>
+                {unlockedVideos.map((uv) => (
+                  <button
+                    key={uv.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveVideoId(uv.videoId);
+                      navigate(`/video?id=${uv.videoId}`);
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl border text-[13px] cursor-pointer hover:opacity-85"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Play size={13} style={{ color: 'var(--sage)' }} />
+                      {uv.title} — <span style={{ color: 'var(--text-muted)' }}>{uv.subtitle}</span>
+                    </span>
+                    <Check size={13} style={{ color: 'var(--sage)' }} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      ) : isDesktop ? (
         <div className="flex flex-1 min-h-0">
           <PanelGroup direction="horizontal" autoSaveId="bible-video-split">
             <Panel defaultSize={56} minSize={38}>

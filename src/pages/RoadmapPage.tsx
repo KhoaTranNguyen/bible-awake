@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Check, Play, ArrowRight } from 'lucide-react';
+import { BookOpen, Check, Lock, Play, ArrowRight } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
 import { ROADMAP_LESSONS } from '../data/seedData';
@@ -90,6 +90,13 @@ export function RoadmapPage() {
 
   const walkToLesson = (idx: number) => {
     const lesson = ROADMAP_LESSONS[idx];
+    const prog = getLessonProgress(lesson, answers, completedVideoIds);
+    if (!prog.unlocked) {
+      setBubble(`Xong Bài ${lesson.index - 1} trước nha! 🔒`);
+      triggerJump();
+      return;
+    }
+
     const target = {
       x: NODE_COORDS[idx].x - (idx % 2 === 1 ? -54 : 108),
       y: NODE_COORDS[idx].y - 68,
@@ -138,6 +145,12 @@ export function RoadmapPage() {
   };
 
   const openStudy = (lesson: (typeof ROADMAP_LESSONS)[number]) => {
+    const prog = getLessonProgress(lesson, answers, completedVideoIds);
+    if (!prog.unlocked) {
+      setBubble(`Xong Bài ${lesson.index - 1} trước nha! 🔒`);
+      triggerJump();
+      return;
+    }
     setActiveLessonId(lesson.id);
     setActiveChapterId(lesson.chapterId);
     setActiveVideoId(lesson.videoId);
@@ -145,6 +158,11 @@ export function RoadmapPage() {
   };
 
   const openVideo = (lesson: (typeof ROADMAP_LESSONS)[number]) => {
+    const prog = getLessonProgress(lesson, answers, completedVideoIds);
+    if (!prog.videoUnlocked) {
+      openStudy(lesson);
+      return;
+    }
     setActiveLessonId(lesson.id);
     setActiveChapterId(lesson.chapterId);
     setActiveVideoId(lesson.videoId);
@@ -231,13 +249,16 @@ export function RoadmapPage() {
                 const prog = getLessonProgress(lesson, answers, completedVideoIds);
                 const isDone = prog.completed;
                 const isActive = idx === activeIdx;
+                const isLocked = !prog.unlocked;
 
                 const radius = isActive ? 32 : 26;
                 const fill = isActive
                   ? 'var(--accent)'
                   : isDone
                     ? 'var(--sage)'
-                    : 'var(--bg-canvas)';
+                    : isLocked
+                      ? 'var(--bg-panel)'
+                      : 'var(--bg-canvas)';
                 const stroke = isActive
                   ? 'var(--accent-lip)'
                   : isDone
@@ -253,9 +274,11 @@ export function RoadmapPage() {
                     ref={(el) => {
                       nodeRefs.current[lesson.id] = el;
                     }}
-                    className="cursor-pointer group"
+                    className={isLocked ? 'cursor-not-allowed opacity-65' : 'cursor-pointer group'}
                     onClick={() => walkToLesson(idx)}
-                    onDoubleClick={() => openStudy(lesson)}
+                    onDoubleClick={() => {
+                      if (!isLocked) openStudy(lesson);
+                    }}
                   >
                     {isActive && (
                       <circle
@@ -288,6 +311,8 @@ export function RoadmapPage() {
                       <div className="w-full h-full flex items-center justify-center" style={{ color: iconColor }}>
                         {isDone ? (
                           <Check size={17} strokeWidth={2.4} />
+                        ) : isLocked ? (
+                          <Lock size={15} strokeWidth={2} />
                         ) : (
                           <span className="font-mono-ref text-[13px] font-semibold">
                             {lesson.index}
@@ -322,7 +347,9 @@ export function RoadmapPage() {
                       fontSize="11"
                       fill={isDone ? 'var(--sage)' : 'var(--text-subtle)'}
                     >
-                      {prog.studyDone}/{prog.studyTotal} câu · {prog.videoDone ? 'Đã xem video' : 'Chưa xem video'}
+                      {isLocked
+                        ? `Mở sau Bài ${lesson.index - 1}`
+                        : `${prog.studyDone}/${prog.studyTotal} câu · ${prog.videoDone ? 'Đã xem video' : prog.videoUnlocked ? 'Sẵn sàng xem video' : 'Khóa video'}`}
                     </text>
                   </g>
                 );
@@ -416,7 +443,9 @@ export function RoadmapPage() {
               <button
                 type="button"
                 onClick={() => openVideo(activeLesson)}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl border cursor-pointer transition-colors hover:opacity-85"
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl border transition-colors ${
+                  activeProgress.videoUnlocked ? 'cursor-pointer hover:opacity-85' : 'cursor-pointer opacity-60'
+                }`}
                 style={{
                   backgroundColor: activeProgress.videoDone ? 'var(--sage-soft)' : 'var(--bg-panel)',
                   borderColor: 'var(--border-subtle)',
@@ -424,11 +453,19 @@ export function RoadmapPage() {
                 }}
               >
                 <span className="inline-flex items-center gap-2">
-                  <Play size={13} style={{ color: activeProgress.videoDone ? 'var(--sage)' : 'var(--accent)' }} />
+                  {activeProgress.videoUnlocked ? (
+                    <Play size={13} style={{ color: activeProgress.videoDone ? 'var(--sage)' : 'var(--accent)' }} />
+                  ) : (
+                    <Lock size={12} style={{ color: 'var(--text-subtle)' }} />
+                  )}
                   Xem video &amp; câu hỏi video
                 </span>
                 <span className="font-mono-ref text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {activeProgress.videoDone ? '✓ Xong' : 'Chưa xem'}
+                  {activeProgress.videoDone
+                    ? '✓ Xong'
+                    : activeProgress.videoUnlocked
+                      ? 'Mở khóa'
+                      : 'Chưa mở'}
                 </span>
               </button>
             </div>

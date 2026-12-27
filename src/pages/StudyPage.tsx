@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Play, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Play, Plus, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { BIBLE_CHAPTERS, ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
@@ -536,6 +536,22 @@ export function StudyPage() {
             >
               Thẻ tiếp
               <ArrowRight size={14} strokeWidth={2} />
+            </button>
+          ) : doneCount < chapterQuestions.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                const firstMissingIdx = chapterQuestions.findIndex(
+                  (q) => (answers[q.id]?.text ?? '').trim().length === 0,
+                );
+                if (firstMissingIdx !== -1) goToCard(firstMissingIdx);
+              }}
+              className="tactile-pill inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+              style={{ color: 'var(--text-muted)' }}
+              title="Hoàn thành tất cả thẻ câu hỏi để mở khóa Video"
+            >
+              <Lock size={12} strokeWidth={2} />
+              Còn {chapterQuestions.length - doneCount} thẻ để mở Video
             </button>
           ) : (
             <button

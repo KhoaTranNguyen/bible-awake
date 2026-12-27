@@ -1,5 +1,8 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen, Map, Play, User } from 'lucide-react';
+import { BookOpen, Lock, Map, Play, User } from 'lucide-react';
+import { useAppStore } from '../store/useAppStore';
+import { ROADMAP_LESSONS } from '../data/seedData';
+import { getLessonProgress } from '../lib/progress';
 
 const ITEMS = [
   { to: '/', label: 'Lộ trình', icon: Map, end: true },
@@ -9,6 +12,11 @@ const ITEMS = [
 ];
 
 export function MobileBottomNav() {
+  const { activeLessonId, answers, completedVideoIds } = useAppStore();
+  const currentLesson =
+    ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[0];
+  const isVideoLocked = !getLessonProgress(currentLesson, answers, completedVideoIds).videoUnlocked;
+
   return (
     <nav
       aria-label="Điều hướng di động"
@@ -39,6 +47,14 @@ export function MobileBottomNav() {
                   }}
                 >
                   <Icon size={17} strokeWidth={isActive ? 2.2 : 1.75} />
+                  {to === '/video' && isVideoLocked && (
+                    <Lock
+                      size={9}
+                      strokeWidth={2.5}
+                      className="ml-0.5"
+                      style={{ color: 'var(--text-subtle)' }}
+                    />
+                  )}
                 </span>
                 <span>{label}</span>
               </>

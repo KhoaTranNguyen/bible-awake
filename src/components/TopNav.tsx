@@ -1,6 +1,8 @@
-import { Moon, Sun, BookOpen } from 'lucide-react';
+import { Moon, Sun, BookOpen, Lock } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
+import { ROADMAP_LESSONS } from '../data/seedData';
+import { getLessonProgress } from '../lib/progress';
 import { PilgrimAvatar } from './PilgrimAvatar';
 
 interface TopNavProps {
@@ -14,10 +16,14 @@ const NAV_ITEMS = [
 ];
 
 export function TopNav({ rightSlot }: TopNavProps) {
-  const { theme, cycleTheme, profile } = useAppStore();
+  const { theme, cycleTheme, profile, activeLessonId, answers, completedVideoIds } = useAppStore();
   const navigate = useNavigate();
   const location = useLocation();
   const isProfile = location.pathname === '/profile';
+
+  const currentLesson =
+    ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[0];
+  const isVideoLocked = !getLessonProgress(currentLesson, answers, completedVideoIds).videoUnlocked;
 
   const ThemeIcon = theme === 'dark' ? Sun : theme === 'sepia' ? BookOpen : Moon;
   const themeLabel = theme === 'light' ? 'Sáng' : theme === 'sepia' ? 'Sepia' : 'Tối';
@@ -55,7 +61,12 @@ export function TopNav({ rightSlot }: TopNavProps) {
             >
               {({ isActive }) => (
                 <>
-                  {item.label}
+                  <span className="inline-flex items-center gap-1">
+                    {item.label}
+                    {item.to === '/video' && isVideoLocked && (
+                      <Lock size={11} strokeWidth={2} style={{ color: 'var(--text-subtle)' }} />
+                    )}
+                  </span>
                   {isActive && (
                     <span
                       className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full"
