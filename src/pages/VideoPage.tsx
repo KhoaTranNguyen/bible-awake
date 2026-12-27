@@ -483,16 +483,30 @@ export function VideoPage() {
 
         {/* Deck Navigation */}
         <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={activeQIdx === 0}
-            onClick={() => goToCard(activeQIdx - 1)}
-            className="tactile-pill inline-flex items-center gap-1.5 text-[13px] font-medium px-4 py-2 rounded-full cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            <ArrowLeft size={14} strokeWidth={2} />
-            Thẻ trước
-          </button>
+          {activeQIdx === 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveChapterId(video.chapterId);
+                navigate(`/study?chapter=${video.chapterId}`);
+              }}
+              className="tactile-pill inline-flex items-center gap-1.5 text-[13px] font-medium px-4 py-2 rounded-full cursor-pointer"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <ArrowLeft size={14} strokeWidth={2} />
+              Trang đọc
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => goToCard(activeQIdx - 1)}
+              className="tactile-pill inline-flex items-center gap-1.5 text-[13px] font-medium px-4 py-2 rounded-full cursor-pointer"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <ArrowLeft size={14} strokeWidth={2} />
+              Thẻ trước
+            </button>
+          )}
 
           {activeQIdx < videoQuestions.length - 1 ? (
             <button
@@ -552,6 +566,21 @@ export function VideoPage() {
       style={{ backgroundColor: 'var(--bg-canvas)' }}
     >
       <section className="shrink-0">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveChapterId(video.chapterId);
+              navigate(`/study?chapter=${video.chapterId}`);
+            }}
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium cursor-pointer hover:opacity-75 transition-opacity"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <ArrowLeft size={14} strokeWidth={1.9} />
+            Quay lại trang đọc ({video.reference.split('·')[1]?.trim() || 'Kinh Thánh'})
+          </button>
+        </div>
+
         <div
           className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
           style={{ borderColor: 'var(--border-subtle)' }}
