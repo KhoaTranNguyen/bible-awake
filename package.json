@@ -15,6 +15,7 @@
     "@fontsource/be-vietnam-pro": "^5.2.5",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@fontsource/source-serif-4": "^5.2.5",
+    "@supabase/supabase-js": "^2.121.0",
     "framer-motion": "^12.6.0",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",

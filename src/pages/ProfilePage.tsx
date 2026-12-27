@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Bookmark, Check, Pencil } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { OUTFIT_PALETTES, PilgrimAvatar } from '../components/PilgrimAvatar';
 import { useAppStore } from '../store/useAppStore';
-import { useTeamStore } from '../store/useTeamStore';
 import { ROADMAP_LESSONS } from '../data/seedData';
 import {
   CURRICULUM_LESSONS,
@@ -97,8 +97,6 @@ export function ProfilePage() {
     updateProfile,
     cycleOutfit,
   } = useAppStore();
-  const { members, currentMemberId, signInAs } = useTeamStore();
-  const currentUser = members.find((m) => m.id === currentMemberId) ?? members[0];
   const completedCount = countCompletedLessons(answers, completedVideoIds);
 
   const [characterName, setCharacterName] = useState(profile.characterName);
@@ -160,26 +158,7 @@ export function ProfilePage() {
       <TopNav
         rightSlot={
           <div className="flex items-center gap-2">
-            <select
-              value={currentUser.id}
-              onChange={(e) => signInAs(e.target.value)}
-              aria-label="Đổi tài khoản mô phỏng Gmail"
-              title="Đổi tài khoản mô phỏng Gmail (Admin / Mod)"
-              className="text-[11px] font-medium px-2.5 py-1 rounded-full border outline-none cursor-pointer"
-              style={{
-                backgroundColor:
-                  currentUser.role === 'admin' ? 'var(--accent-soft)' : 'var(--bg-panel)',
-                borderColor:
-                  currentUser.role === 'admin' ? 'var(--accent)' : 'var(--border-subtle)',
-                color: currentUser.role === 'admin' ? 'var(--accent)' : 'var(--text-primary)',
-              }}
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.role === 'admin' ? 'Admin' : 'Mod'})
-                </option>
-              ))}
-            </select>
+            <GoogleAuthButton />
             <span
               className="font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap hidden sm:inline-flex"
               style={{ color: 'var(--sage)', backgroundColor: 'var(--sage-soft)' }}

@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { QuestionBuilder } from '../components/QuestionBuilder';
 import { TeamPermissionsPanel } from '../components/TeamPermissionsPanel';
 import {
@@ -120,7 +121,7 @@ export function AdminPage() {
     [customStages],
   );
   const [editingRewindStage, setEditingRewindStage] = useState<number | null>(null);
-  const { members, currentMemberId, signInAs } = useTeamStore();
+  const { members, currentMemberId } = useTeamStore();
   const currentUser = members.find((m) => m.id === currentMemberId) ?? members[0];
   const isAdmin = currentUser.role === 'admin';
   const perms = getEffectivePermissions(currentUser);
@@ -390,30 +391,14 @@ export function AdminPage() {
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
       <TopNav
         rightSlot={
-          <select
-            value={currentUser.id}
-            onChange={(e) => {
-              signInAs(e.target.value);
-              const nextUser = members.find((m) => m.id === e.target.value);
+          <GoogleAuthButton
+            onAccountChanged={(nextId) => {
+              const nextUser = members.find((m) => m.id === nextId);
               if (nextUser?.role !== 'admin' && viewMode === 'team') {
                 setViewMode('stages');
               }
             }}
-            aria-label="Chuyển tài khoản mô phỏng đăng nhập Gmail"
-            title="Mô phỏng đăng nhập Gmail (Admin / Mod)"
-            className="text-[11px] font-medium px-2.5 py-1 rounded-full border outline-none cursor-pointer"
-            style={{
-              backgroundColor: isAdmin ? 'var(--accent-soft)' : 'var(--bg-panel)',
-              borderColor: isAdmin ? 'var(--accent)' : 'var(--border-subtle)',
-              color: isAdmin ? 'var(--accent)' : 'var(--text-primary)',
-            }}
-          >
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.role === 'admin' ? 'Admin' : 'Mod'})
-              </option>
-            ))}
-          </select>
+          />
         }
       />
 
