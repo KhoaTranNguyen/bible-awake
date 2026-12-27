@@ -95,14 +95,38 @@ export function VideoPage() {
     (q) => (videoAnswers[q.id] ?? '').trim().length > 0,
   ).length;
 
-  const enrichedCues = useMemo(
-    () =>
-      video.cues.map((c) => ({
-        ...c,
-        wordsVi: c.wordsVi ?? interpolateWords(c.vi, c.start, c.end),
-      })),
-    [video],
-  );
+  const [loadedCues, setLoadedCues] = useState<SubtitleCue[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadedCues(null);
+    fetch(`/data/subtitles/${video.youtubeId}.vi.vtt`)
+      .then((res) => {
+        if (!res.ok) throw new Error('no local vtt');
+        return res.text();
+      })
+      .then((raw) => {
+        if (cancelled) return;
+        const parsed = parseSrtOrVtt(raw);
+        if (parsed.length > 0) {
+          setLoadedCues(parsed);
+        }
+      })
+      .catch(() => {
+        // Gracefully fall back to embedded cues for custom videos
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [video.youtubeId]);
+
+  const enrichedCues = useMemo(() => {
+    const source = loadedCues && loadedCues.length > 0 ? loadedCues : video.cues;
+    return source.map((c) => ({
+      ...c,
+      wordsVi: c.wordsVi ?? interpolateWords(c.vi, c.start, c.end),
+    }));
+  }, [loadedCues, video.cues]);
 
   const playerRef = useRef<YTPlayer | null>(null);
   const playerHostRef = useRef<HTMLDivElement | null>(null);
@@ -706,7 +730,7 @@ export function VideoPage() {
               }}
             >
               <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
-              {subtitleMode === 'bilingual' ? 'Song ngữ' : subtitleMode.toUpperCase()}
+              {loadedCues ? 'CC gốc (VI)' : subtitleMode === 'bilingual' ? 'Song ngữ' : subtitleMode.toUpperCase()}
             </button>
           </div>
         }
