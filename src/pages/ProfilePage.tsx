@@ -438,6 +438,7 @@ export function ProfilePage() {
                                 onFocus={() => setHoveredDay(tooltip)}
                                 onBlur={() => setHoveredDay(null)}
                                 aria-label={tooltip}
+                                title={tooltip}
                                 className="w-3 h-3 rounded-[2.5px] transition-transform hover:scale-125 cursor-pointer"
                                 style={getCellStyle(day.status)}
                               />
