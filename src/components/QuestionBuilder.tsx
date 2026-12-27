@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import {
   AlignLeft,
-  ArrowDown,
-  ArrowUp,
   CheckSquare,
   CircleDot,
   Copy,
@@ -97,12 +95,9 @@ export function QuestionBuilder({
 }: QuestionBuilderProps) {
   const [bucket, setBucket] = useState<'studyQuestions' | 'videoQuestions'>('studyQuestions');
   const questions = bucket === 'studyQuestions' ? studyQuestions : videoQuestions;
-  const [activeId, setActiveId] = useState<string | null>(questions[0]?.id ?? null);
 
   const switchBucket = (nextBucket: 'studyQuestions' | 'videoQuestions') => {
     setBucket(nextBucket);
-    const list = nextBucket === 'studyQuestions' ? studyQuestions : videoQuestions;
-    setActiveId(list[0]?.id ?? null);
   };
 
   const updateAt = (idx: number, patch: Partial<EditableQuestionDraft>) => {
@@ -127,7 +122,6 @@ export function QuestionBuilder({
   const addQuestion = (kind: QuestionKind = bucket === 'studyQuestions' ? 'choice' : 'reflection') => {
     const created = makeNewQuestion(lessonId, bucket, kind);
     onChange(bucket, [...questions, created]);
-    setActiveId(created.id);
   };
 
   const duplicateAt = (idx: number) => {
@@ -141,26 +135,11 @@ export function QuestionBuilder({
     const next = [...questions];
     next.splice(idx + 1, 0, copy);
     onChange(bucket, next);
-    setActiveId(copy.id);
-  };
-
-  const moveAt = (idx: number, delta: -1 | 1) => {
-    const target = idx + delta;
-    if (target < 0 || target >= questions.length) return;
-    const next = [...questions];
-    const [item] = next.splice(idx, 1);
-    next.splice(target, 0, item);
-    onChange(bucket, next);
-    setActiveId(item.id);
   };
 
   const removeAt = (idx: number) => {
-    const removed = questions[idx];
     const next = questions.filter((_, i) => i !== idx);
     onChange(bucket, next);
-    if (activeId === removed.id) {
-      setActiveId(next[Math.max(0, idx - 1)]?.id ?? null);
-    }
   };
 
   return (
@@ -232,45 +211,7 @@ export function QuestionBuilder({
       ) : (
         <div className="space-y-3">
           {questions.map((q, qi) => {
-            const isExpanded = activeId === q.id || (activeId === null && qi === 0);
             const meta = KIND_META[q.kind];
-            const KindIcon = meta.icon;
-
-            if (!isExpanded) {
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setActiveId(q.id)}
-                  className="w-full text-left rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition-colors hover:opacity-90"
-                  style={{
-                    backgroundColor: 'var(--bg-panel)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: 'var(--bg-card)', color: 'var(--accent)' }}
-                    >
-                      <KindIcon size={13} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium truncate" style={{ color: 'var(--text-primary)' }}>
-                        {qi + 1}. {q.prompt.trim() || '(Chưa nhập nội dung câu hỏi)'}
-                      </p>
-                      <p className="text-[11px]" style={{ color: 'var(--text-subtle)' }}>
-                        {meta.label}
-                        {(q.kind === 'choice' || q.kind === 'multi') && ` · ${q.options.length} lựa chọn`}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] shrink-0" style={{ color: 'var(--accent)' }}>
-                    Chỉnh sửa
-                  </span>
-                </button>
-              );
-            }
 
             return (
               <div
@@ -438,58 +379,31 @@ export function QuestionBuilder({
                   }}
                 />
 
-                {/* Google-Forms-style Card Footer Actions */}
+                {/* Card Footer Actions */}
                 <div
-                  className="pt-2.5 border-t flex items-center justify-between gap-2"
+                  className="pt-2.5 border-t flex items-center justify-end gap-1.5"
                   style={{ borderColor: 'var(--border-subtle)' }}
                 >
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={qi === 0}
-                      onClick={() => moveAt(qi, -1)}
-                      title="Đưa lên trên"
-                      aria-label="Đưa câu hỏi lên trên"
-                      className="p-1.5 rounded-lg border cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                    >
-                      <ArrowUp size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={qi === questions.length - 1}
-                      onClick={() => moveAt(qi, 1)}
-                      title="Đưa xuống dưới"
-                      aria-label="Đưa câu hỏi xuống dưới"
-                      className="p-1.5 rounded-lg border cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                    >
-                      <ArrowDown size={13} />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => duplicateAt(qi)}
-                      title="Nhân bản câu hỏi"
-                      className="inline-flex items-center gap-1 text-[11.5px] px-2.5 py-1.5 rounded-lg border cursor-pointer hover:opacity-80"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                    >
-                      <Copy size={12} />
-                      Nhân bản
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeAt(qi)}
-                      title="Xóa câu hỏi"
-                      className="inline-flex items-center gap-1 text-[11.5px] px-2.5 py-1.5 rounded-lg border cursor-pointer hover:opacity-80"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-                    >
-                      <Trash2 size={12} />
-                      Xóa
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => duplicateAt(qi)}
+                    title="Nhân bản câu hỏi"
+                    className="inline-flex items-center gap-1 text-[11.5px] px-2.5 py-1.5 rounded-lg border cursor-pointer hover:opacity-80"
+                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                  >
+                    <Copy size={12} />
+                    Nhân bản
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeAt(qi)}
+                    title="Xóa câu hỏi"
+                    className="inline-flex items-center gap-1 text-[11.5px] px-2.5 py-1.5 rounded-lg border cursor-pointer hover:opacity-80"
+                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                  >
+                    <Trash2 size={12} />
+                    Xóa
+                  </button>
                 </div>
               </div>
             );
