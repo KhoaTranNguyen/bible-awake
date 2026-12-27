@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BibleAwake — AWS Serverless Architecture</title>
+  <style>
+    :root {
+      --paper: #FAF9F6;
+      --card: #FFFFFF;
+      --panel: #F3EFE7;
+      --ink: #1F1E1A;
+      --muted: #5F594E;
+      --soft: #857D6F;
+      --border: #DDD5C7;
+      --accent: #7C5C38;
+      --accent-soft: #F3EAE0;
+      --sage: #4F6B52;
+      --sage-soft: #EBF1EC;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Be Vietnam Pro", "Inter", system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .sheet {
+      width: 1120px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 40px 28px;
+      box-shadow: 0 18px 44px rgba(31, 30, 26, 0.06);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .title {
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .meta {
+      text-align: right;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--soft);
+      line-height: 1.6;
+    }
+    .meta strong {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .footer {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--soft);
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .swatch-line {
+      display: inline-block;
+      width: 24px;
+      height: 0;
+      border-top: 2px solid var(--ink);
+    }
+    .swatch-line.dashed {
+      border-top: 1.6px dashed var(--accent);
+    }
+    .swatch-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="eyebrow">System Architecture · 100% AWS-Native</div>
+        <h1 class="title">BibleAwake Serverless Topology</h1>
+      </div>
+      <div class="meta">
+        <div>Region: <strong>ap-southeast-1</strong></div>
+        <div>Stack: <strong>bible-awake-prod</strong> · SAM / CloudFormation</div>
+        <div>Live: <strong>d1hpxbznsf2sb3.cloudfront.net</strong></div>
+      </div>
+    </div>
+
+    <svg viewBox="0 0 1040 430" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4A453B" />
+        </marker>
+        <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7C5C38" />
+        </marker>
+        <marker id="arrow-sage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F6B52" />
+        </marker>
+      </defs>
+
+      <!-- ZONES (drawn first for clean z-order) -->
+      <!-- Zone 1: Edge & Static Storage -->
+      <rect x="290" y="16" width="734" height="174" rx="12" fill="rgba(124,92,56,0.03)" stroke="rgba(124,92,56,0.22)" stroke-width="1" stroke-dasharray="5,4" />
+      <rect x="310" y="8" width="184" height="16" rx="4" fill="#FFFFFF" />
+      <text x="402" y="19.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#7C5C38">EDGE &amp; STATIC STORAGE</text>
+
+      <!-- Zone 2: Serverless API & Data -->
+      <rect x="290" y="216" width="734" height="148" rx="12" fill="rgba(79,107,82,0.035)" stroke="rgba(79,107,82,0.24)" stroke-width="1" stroke-dasharray="5,4" />
+      <rect x="310" y="208" width="194" height="16" rx="4" fill="#FFFFFF" />
+      <text x="407" y="219.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4F6B52">SERVERLESS API &amp; DATA</text>
+
+      <!-- Zone 3: Identity & Client -->
+      <rect x="16" y="16" width="234" height="348" rx="12" fill="rgba(31,30,26,0.022)" stroke="rgba(31,30,26,0.14)" stroke-width="1" />
+      <rect x="36" y="8" width="144" height="16" rx="4" fill="#FFFFFF" />
+      <text x="108" y="19.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#857D6F">CLIENT &amp; IDENTITY</text>
+
+      <!-- ORTHOGONAL ROUNDED CONNECTORS (drawn behind nodes) -->
+      <!-- 1. User -> CloudFront (HTTPS SPA) -->
+      <path d="M 226,112 H 316" fill="none" stroke="#4A453B" stroke-width="1.6" marker-end="url(#arrow-ink)" />
+      <rect x="242" y="96" width="56" height="14" rx="3" fill="#FAF9F6" />
+      <text x="270" y="106" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8.5" font-weight="600" fill="#4A453B">HTTPS</text>
+
+      <!-- 2. CloudFront -> S3 Web Bucket -->
+      <path d="M 538,94 H 612 Q 620,94 620,86 V 78 Q 620,70 628,70 H 674" fill="none" stroke="#4A453B" stroke-width="1.4" marker-end="url(#arrow-ink)" />
+      <rect x="576" y="54" width="66" height="14" rx="3" fill="#FFFFFF" />
+      <text x="609" y="64" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#5F594E">/* (SPA)</text>
+
+      <!-- 3. CloudFront -> S3 Subtitles Bucket -->
+      <path d="M 538,124 H 612 Q 620,124 620,132 V 140 Q 620,148 628,148 H 674" fill="none" stroke="#4A453B" stroke-width="1.4" marker-end="url(#arrow-ink)" />
+      <rect x="562" y="150" width="94" height="14" rx="3" fill="#FFFFFF" />
+      <text x="609" y="160" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" fill="#5F594E">/data/subtitles/*</text>
+
+      <!-- 4. User <-> Cognito (OAuth PKCE) -->
+      <path d="M 133,154 V 236" fill="none" stroke="#7C5C38" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arrow-accent)" />
+      <rect x="86" y="186" width="94" height="15" rx="3" fill="#FAF9F6" />
+      <text x="133" y="196.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" font-weight="600" fill="#7C5C38">PKCE · OAuth 2.0</text>
+
+      <!-- 5. User -> API Gateway (JWT Bearer) -->
+      <path d="M 226,134 H 264 Q 272,134 272,142 V 274 Q 272,282 280,282 H 316" fill="none" stroke="#4A453B" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+      <rect x="236" y="216" width="72" height="15" rx="3" fill="#FAF9F6" />
+      <text x="272" y="226.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8" font-weight="600" fill="#4A453B">REST + JWT</text>
+
+      <!-- 6. Cognito -> API Gateway (JWT Issuer validation) -->
+      <path d="M 226,304 H 316" fill="none" stroke="#7C5C38" stroke-width="1.3" stroke-dasharray="4,3" marker-end="url(#arrow-accent)" />
+      <rect x="241" y="309" width="58" height="13" rx="3" fill="#FFFFFF" />
+      <text x="270" y="318.5" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="7.8" fill="#7C5C38">Verify JWT</text>
+
+      <!-- 7. API Gateway -> Lambda -->
+      <path d="M 526,292 H 572" fill="none" stroke="#4F6B52" stroke-width="1.6" marker-end="url(#arrow-sage)" />
+
+      <!-- 8. Lambda -> DynamoDB -->
+      <path d="M 786,292 H 832" fill="none" stroke="#4F6B52" stroke-width="1.6" marker-end="url(#arrow-sage)" />
+
+      <!-- 9. Deploy CLI note arrow (bottom subtle rail) -->
+      <path d="M 520,396 H 520 V 364" fill="none" stroke="#857D6F" stroke-width="1" stroke-dasharray="3,3" />
+      <path d="M 800,396 H 800 V 190" fill="none" stroke="#857D6F" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.55" />
+
+      <!-- NODES -->
+      <!-- Node: User (Web / Mobile) -->
+      <g transform="translate(40, 68)">
+        <rect width="186" height="86" rx="12" fill="#FFFFFF" stroke="#1F1E1A" stroke-width="1.4" />
+        <rect x="14" y="14" width="30" height="30" rx="8" fill="#F3EFE7" stroke="#DDD5C7" stroke-width="1" />
+        <path d="M29 24 a4 4 0 1 0 0.01 0 M22 38 c0-4 3-6.5 7-6.5 s7 2.5 7 6.5" fill="none" stroke="#1F1E1A" stroke-width="1.5" stroke-linecap="round" />
+        <text x="54" y="27" font-size="13.5" font-weight="700" fill="#1F1E1A">Học viên &amp; Staff</text>
+        <text x="54" y="42" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" fill="#857D6F">Web · Mobile SPA</text>
+        <text x="14" y="68" font-size="10.5" fill="#5F594E">React 19 · Vite 6 · Tailwind v4</text>
+      </g>
+
+      <!-- Node: Cognito + Google OAuth -->
+      <g transform="translate(40, 238)">
+        <rect width="186" height="98" rx="12" fill="#F3EAE0" stroke="#7C5C38" stroke-width="1.3" />
+        <rect x="14" y="14" width="30" height="30" rx="8" fill="#FFFFFF" stroke="rgba(124,92,56,0.3)" stroke-width="1" />
+        <path d="M29 22 l7 3 v5 c0 4.2-2.8 7.5-7 9 -4.2-1.5-7-4.8-7-9 v-5 z" fill="none" stroke="#7C5C38" stroke-width="1.5" stroke-linejoin="round" />
+        <text x="54" y="27" font-size="13" font-weight="700" fill="#1F1E1A">Amazon Cognito</text>
+        <text x="54" y="42" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" fill="#7C5C38">Google OAuth / Gmail</text>
+        <text x="14" y="66" font-size="10.5" fill="#5F594E">Hosted UI · PKCE zero-dep</text>
+        <text x="14" y="82" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="#857D6F">JWT Access &amp; ID Tokens</text>
+      </g>
+
+      <!-- Node: CloudFront CDN (Focal bronze) -->
+      <g transform="translate(318, 56)">
+        <rect width="220" height="106" rx="12" fill="#7C5C38" />
+        <rect x="16" y="16" width="32" height="32" rx="8" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.28)" stroke-width="1" />
+        <circle cx="32" cy="32" r="8" fill="none" stroke="#FAF9F6" stroke-width="1.5" />
+        <ellipse cx="32" cy="32" rx="3.8" ry="8" fill="none" stroke="#FAF9F6" stroke-width="1.2" />
+        <line x1="24" y1="32" x2="40" y2="32" stroke="#FAF9F6" stroke-width="1.2" />
+        <text x="58" y="29" font-size="14" font-weight="700" fill="#FAF9F6">CloudFront CDN</text>
+        <text x="58" y="44" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" fill="rgba(250,249,246,0.82)">ID: EP9EGNA4SAV7T</text>
+        <text x="16" y="72" font-size="10.8" fill="rgba(250,249,246,0.92)">HTTPS Edge · Cache invalidation /*</text>
+        <text x="16" y="90" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.5" fill="rgba(250,249,246,0.78)">SPA fallback 403/404 → index.html</text>
+      </g>
+
+      <!-- Node: S3 Web Bucket -->
+      <g transform="translate(676, 38)">
+        <rect width="324" height="64" rx="10" fill="#FAF9F6" stroke="#DDD5C7" stroke-width="1.2" />
+        <rect x="14" y="16" width="32" height="32" rx="8" fill="#FFFFFF" stroke="#DDD5C7" stroke-width="1" />
+        <path d="M23 26 h14 v12 h-14 z M23 30 h14" fill="none" stroke="#7C5C38" stroke-width="1.4" stroke-linejoin="round" />
+        <text x="56" y="28" font-size="12.5" font-weight="700" fill="#1F1E1A">S3 Web Bucket (SPA Bundle)</text>
+        <text x="56" y="45" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="#857D6F">dist/ · self-host fonts · assets</text>
+      </g>
+
+      <!-- Node: S3 Subtitles Bucket -->
+      <g transform="translate(676, 114)">
+        <rect width="324" height="64" rx="10" fill="#FAF9F6" stroke="#DDD5C7" stroke-width="1.2" />
+        <rect x="14" y="16" width="32" height="32" rx="8" fill="#FFFFFF" stroke="#DDD5C7" stroke-width="1" />
+        <path d="M22 25 h16 v14 h-16 z M25 32 h4 M31 32 h4 M25 35.5 h8" fill="none" stroke="#7C5C38" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="56" y="28" font-size="12.5" font-weight="700" fill="#1F1E1A">S3 Subtitles Bucket (.vi.vtt)</text>
+        <text x="56" y="45" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="#857D6F">70+ Vietnamese tracks + manifest.json</text>
+      </g>
+
+      <!-- Node: API Gateway -->
+      <g transform="translate(318, 244)">
+        <rect width="208" height="96" rx="12" fill="#FFFFFF" stroke="#DDD5C7" stroke-width="1.3" />
+        <rect x="14" y="14" width="30" height="30" rx="8" fill="#EBF1EC" stroke="rgba(79,107,82,0.28)" stroke-width="1" />
+        <path d="M22 29 h14 M31 24 l5 5 -5 5" fill="none" stroke="#4F6B52" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="54" y="27" font-size="13" font-weight="700" fill="#1F1E1A">API Gateway</text>
+        <text x="54" y="42" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="#4F6B52">HTTP API v2 · CORS</text>
+        <text x="14" y="66" font-size="10.5" fill="#5F594E">Cognito JWT Authorizer</text>
+        <text x="14" y="82" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="#857D6F">/me · /team · /admin/*</text>
+      </g>
+
+      <!-- Node: Lambda (Focal sage) -->
+      <g transform="translate(574, 244)">
+        <rect width="212" height="96" rx="12" fill="#4F6B52" />
+        <rect x="14" y="14" width="30" height="30" rx="8" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.28)" stroke-width="1" />
+        <path d="M24 37 l5-16 5 16 M26.5 31 h5" fill="none" stroke="#FAF9F6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="54" y="27" font-size="13.5" font-weight="700" fill="#FAF9F6">AWS Lambda</text>
+        <text x="54" y="42" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="rgba(250,249,246,0.82)">Node.js 22 · ESM</text>
+        <text x="14" y="66" font-size="10.5" fill="rgba(250,249,246,0.92)">lambda/api/index.mjs</text>
+        <text x="14" y="82" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9.2" fill="rgba(250,249,246,0.78)">RBAC · Profile · Overrides</text>
+      </g>
+
+      <!-- Node: DynamoDB -->
+      <g transform="translate(834, 244)">
+        <rect width="166" height="96" rx="12" fill="#FFFFFF" stroke="#DDD5C7" stroke-width="1.3" />
+        <rect x="14" y="14" width="30" height="30" rx="8" fill="#EBF1EC" stroke="rgba(79,107,82,0.28)" stroke-width="1" />
+        <ellipse cx="29" cy="23.5" rx="7" ry="2.8" fill="none" stroke="#4F6B52" stroke-width="1.4" />
+        <path d="M22 23.5 v11 c0 1.5 3.1 2.8 7 2.8 s7-1.3 7-2.8 v-11 M22 29 c0 1.5 3.1 2.8 7 2.8 s7-1.3 7-2.8" fill="none" stroke="#4F6B52" stroke-width="1.4" />
+        <text x="52" y="27" font-size="13" font-weight="700" fill="#1F1E1A">DynamoDB</text>
+        <text x="52" y="42" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9" fill="#4F6B52">On-Demand</text>
+        <text x="14" y="66" font-size="10.2" fill="#5F594E">Members &amp; Roles</text>
+        <text x="14" y="82" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9" fill="#857D6F">Lesson Overrides</text>
+      </g>
+
+      <!-- Bottom CI/CD Deploy strip -->
+      <rect x="318" y="384" width="682" height="34" rx="8" fill="#F3EFE7" stroke="#DDD5C7" stroke-width="1" />
+      <text x="336" y="405" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10.2" font-weight="600" fill="#7C5C38">DEPLOY:</text>
+      <text x="394" y="405" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" fill="#1F1E1A">./scripts/deploy-aws.sh</text>
+      <text x="556" y="405" font-size="10.5" fill="#5F594E">→  sam build &amp; deploy  ·  vite build  ·  s3 sync  ·  CloudFront invalidation</text>
+    </svg>
+
+    <div class="footer">
+      <div class="legend">
+        <span class="legend-item"><span class="swatch-line"></span> Primary HTTPS / API flow</span>
+        <span class="legend-item"><span class="swatch-line dashed"></span> Auth / OAuth &amp; JWT verification</span>
+        <span class="legend-item"><span class="swatch-dot" style="background:#7C5C38"></span> Edge &amp; Static tier</span>
+        <span class="legend-item"><span class="swatch-dot" style="background:#4F6B52"></span> Serverless Compute &amp; Data</span>
+      </div>
+      <div class="mono">BibleAwake · docs/architecture-aws.html</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -7,17 +7,11 @@ Nền tảng học Kinh Thánh tương tác theo triết lý **Editorial Calm / 
 
 ---
 
-## Ảnh chụp & Thiết kế (Sketches)
+## Ảnh chụp giao diện hiện tại
 
-| Lộ trình (`/roadmap`) | Đọc & Học (`/study`) |
-| --- | --- |
-| ![Roadmap](docs/sketches/v4-roadmap-avatar.png) | ![Study Flashcards](docs/sketches/v5-study-flashcards.png) |
+![BibleAwake Landing Page](docs/screenshots/landing.png)
 
-| Video Animated CC (`/video`) | Nhân vật & Hồ sơ (`/profile`) |
-| --- | --- |
-| ![Video CC](docs/sketches/v2-video-minimal.png) | ![Avatar](docs/sketches/v4-avatar-customizer.png) |
-
-> Asset gốc & bản thiết kế cũ: [`pilgrim-character.png`](docs/sketches/pilgrim-character.png), [`v3-roadmap.png`](docs/sketches/v3-roadmap.png), [`v3-study-cite.png`](docs/sketches/v3-study-cite.png), [`v2-study-minimal.png`](docs/sketches/v2-study-minimal.png), [`study-side-by-side.png`](docs/sketches/study-side-by-side.png), [`video-animated-cc.png`](docs/sketches/video-animated-cc.png), [`duolingo-profile.png`](docs/sketches/duolingo-profile.png).
+> *Trang chủ live tại `https://d1hpxbznsf2sb3.cloudfront.net/`. Các màn hình sau đăng nhập (`/roadmap`, `/study`, `/video`, `/profile`, `/admin`) được bảo vệ bởi Google OAuth nên chưa thể chụp tự động khi chưa đăng nhập; xem bản thiết kế ban đầu trong [`docs/sketches/`](docs/sketches/).*
 
 ---
 
@@ -67,16 +61,9 @@ Nền tảng học Kinh Thánh tương tác theo triết lý **Editorial Calm / 
 
 ## Kiến trúc hệ thống (AWS Serverless)
 
-```mermaid
-flowchart LR
-  User["User (Web / Mobile)"] --> CF["CloudFront CDN\n(EP9EGNA4SAV7T)"]
-  CF --> S3Web["S3 Web Bucket\n(SPA dist/)"]
-  CF --> S3Sub["S3 Subtitles Bucket\n(.vtt tracks)"]
-  User --> Cognito["AWS Cognito Hosted UI\n(Google OAuth + PKCE)"]
-  User --> APIGW["API Gateway\n(HTTP API)"]
-  APIGW --> Lambda["AWS Lambda\n(lambda/api/index.mjs)"]
-  Lambda --> DDB["Amazon DynamoDB\n(Team, Roles, Lessons)"]
-```
+![BibleAwake AWS Serverless Architecture](docs/architecture-aws.png)
+
+> Nguồn sơ đồ dạng HTML/SVG tương tác: [`docs/architecture-aws.html`](docs/architecture-aws.html)
 
 - **Region:** `ap-southeast-1` (Singapore)
 - **CloudFormation / SAM Stack:** `bible-awake-prod` (`template.yaml`)
