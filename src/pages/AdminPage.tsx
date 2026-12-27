@@ -17,6 +17,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  ShieldCheck,
   Sparkles,
   Trash2,
   User,
@@ -24,6 +25,11 @@ import {
 } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { QuestionBuilder } from '../components/QuestionBuilder';
+import { TeamPermissionsPanel } from '../components/TeamPermissionsPanel';
+import {
+  getEffectivePermissions,
+  useTeamStore,
+} from '../store/useTeamStore';
 import {
   NT_BOOKS_CATALOG,
   fetchBibleChapterVi,
@@ -43,7 +49,7 @@ import {
 } from '../store/useAdminStore';
 
 type EditorTab = 'info' | 'video' | 'questions';
-type AdminViewMode = 'editor' | 'stages';
+type AdminViewMode = 'editor' | 'stages' | 'team';
 type OwnerFilter = 'all' | CurriculumOwner;
 type DerivedStatus = 'untouched' | 'draft' | 'ready';
 type StatusFilter = 'all' | DerivedStatus;
@@ -114,9 +120,22 @@ export function AdminPage() {
     [customStages],
   );
   const [editingRewindStage, setEditingRewindStage] = useState<number | null>(null);
-  const lessons = useMemo(
+  const { members, currentMemberId, signInAs } = useTeamStore();
+  const currentUser = members.find((m) => m.id === currentMemberId) ?? members[0];
+  const isAdmin = currentUser.role === 'admin';
+  const perms = getEffectivePermissions(currentUser);
+
+  const allMergedLessons = useMemo(
     () => getAllMergedLessons(overrides, customLessons),
     [overrides, customLessons],
+  );
+  // Mods strictly see only their own assigned lessons
+  const lessons = useMemo(
+    () =>
+      isAdmin
+        ? allMergedLessons
+        : allMergedLessons.filter((l) => l.owner === currentUser.name),
+    [allMergedLessons, isAdmin, currentUser.name],
   );
   const allCheckpoints = useMemo(
     () => [
@@ -134,7 +153,11 @@ export function AdminPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const initialView: AdminViewMode =
-    searchParams.get('view') === 'editor' ? 'editor' : 'stages';
+    searchParams.get('view') === 'editor'
+      ? 'editor'
+      : searchParams.get('view') === 'team' && isAdmin
+        ? 'team'
+        : 'stages';
   const initialTabParam = searchParams.get('tab');
   const initialTab: EditorTab =
     initialTabParam === 'video' || initialTabParam === 'questions' ? initialTabParam : 'info';
@@ -250,8 +273,12 @@ export function AdminPage() {
         });
         return { checkpoint: cp, stageLessons };
       })
-      .filter((s) => s.stageLessons.length > 0 || (!q && ownerFilter === 'all' && statusFilter === 'all'));
-  }, [allCheckpoints, lessons, search, stageFilter, ownerFilter, statusFilter]);
+      .filter(
+        (s) =>
+          s.stageLessons.length > 0 ||
+          (isAdmin && !q && ownerFilter === 'all' && statusFilter === 'all'),
+      );
+  }, [allCheckpoints, lessons, search, stageFilter, ownerFilter, statusFilter, isAdmin]);
 
   const handleSelectLesson = (lesson: MergedAdminLesson, switchToEditor = false) => {
     if (
@@ -361,7 +388,34 @@ export function AdminPage() {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
-      <TopNav />
+      <TopNav
+        rightSlot={
+          <select
+            value={currentUser.id}
+            onChange={(e) => {
+              signInAs(e.target.value);
+              const nextUser = members.find((m) => m.id === e.target.value);
+              if (nextUser?.role !== 'admin' && viewMode === 'team') {
+                setViewMode('stages');
+              }
+            }}
+            aria-label="Chuyển tài khoản mô phỏng đăng nhập Gmail"
+            title="Mô phỏng đăng nhập Gmail (Admin / Mod)"
+            className="text-[11px] font-medium px-2.5 py-1 rounded-full border outline-none cursor-pointer"
+            style={{
+              backgroundColor: isAdmin ? 'var(--accent-soft)' : 'var(--bg-panel)',
+              borderColor: isAdmin ? 'var(--accent)' : 'var(--border-subtle)',
+              color: isAdmin ? 'var(--accent)' : 'var(--text-primary)',
+            }}
+          >
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} ({m.role === 'admin' ? 'Admin' : 'Mod'})
+              </option>
+            ))}
+          </select>
+        }
+      />
 
       <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-6 pb-20">
         {/* Generalized Evergreen Header */}
@@ -389,6 +443,9 @@ export function AdminPage() {
               {[
                 { id: 'stages' as const, label: 'Danh sách chặng', icon: LayoutList },
                 { id: 'editor' as const, label: 'Trình soạn 2 cột', icon: PanelLeft },
+                ...(isAdmin
+                  ? [{ id: 'team' as const, label: 'Phân quyền', icon: ShieldCheck }]
+                  : []),
               ].map((m) => {
                 const Icon = m.icon;
                 const active = viewMode === m.id;
@@ -445,39 +502,56 @@ export function AdminPage() {
           </div>
         </header>
 
+        {viewMode === 'team' && <TeamPermissionsPanel />}
+
         {viewMode === 'stages' && (
           <section className="space-y-4">
             {/* Stage Management Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(['all', 'Quân', 'Khoa', 'Giao'] as const).map((o) => {
-                  const active = ownerFilter === o;
-                  return (
-                    <button
-                      key={o}
-                      type="button"
-                      onClick={() => setOwnerFilter(o)}
-                      className="text-[12px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors"
-                      style={{
-                        backgroundColor: active ? 'var(--accent)' : 'var(--bg-card)',
-                        borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                        color: active ? '#FAF9F6' : 'var(--text-muted)',
-                      }}
-                    >
-                      {o === 'all' ? `Tất cả (${stats.total})` : o}
-                    </button>
-                  );
-                })}
+                {isAdmin ? (
+                  (['all', 'Quân', 'Khoa', 'Giao'] as const).map((o) => {
+                    const active = ownerFilter === o;
+                    return (
+                      <button
+                        key={o}
+                        type="button"
+                        onClick={() => setOwnerFilter(o)}
+                        className="text-[12px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent)' : 'var(--bg-card)',
+                          borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                          color: active ? '#FAF9F6' : 'var(--text-muted)',
+                        }}
+                      >
+                        {o === 'all' ? `Tất cả (${stats.total})` : o}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <span
+                    className="text-[12px] font-medium px-3 py-1.5 rounded-full border"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Bài được giao cho {currentUser.name} ({stats.total})
+                  </span>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddStage}
-                className="tactile-btn inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-4 py-2 rounded-full cursor-pointer"
-              >
-                <Plus size={14} strokeWidth={2.2} />
-                Thêm chặng mới
-              </button>
+              {perms.canAddLessons && (
+                <button
+                  type="button"
+                  onClick={handleAddStage}
+                  className="tactile-btn inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+                >
+                  <Plus size={14} strokeWidth={2.2} />
+                  Thêm chặng mới
+                </button>
+              )}
             </div>
 
             {/* Stage Accordions (with + Thêm bài inside each stage; click lesson -> opens 2-column editor popup) */}
@@ -674,7 +748,7 @@ export function AdminPage() {
                           </button>
 
                           <div className="flex items-center gap-1.5">
-                            {customStageNumbers.has(checkpoint.stage) && (
+                            {isAdmin && customStageNumbers.has(checkpoint.stage) && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -698,19 +772,21 @@ export function AdminPage() {
                                 Xóa chặng
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => handleAddLesson(checkpoint.stage)}
-                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-85"
-                              style={{
-                                backgroundColor: 'var(--bg-canvas)',
-                                borderColor: 'var(--accent)',
-                                color: 'var(--accent)',
-                              }}
-                            >
-                              <Plus size={13} />
-                              Thêm bài vào Chặng {checkpoint.stage}
-                            </button>
+                            {perms.canAddLessons && (
+                              <button
+                                type="button"
+                                onClick={() => handleAddLesson(checkpoint.stage)}
+                                className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-85"
+                                style={{
+                                  backgroundColor: 'var(--bg-canvas)',
+                                  borderColor: 'var(--accent)',
+                                  color: 'var(--accent)',
+                                }}
+                              >
+                                <Plus size={13} />
+                                Thêm bài vào Chặng {checkpoint.stage}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1059,7 +1135,22 @@ export function AdminPage() {
             {/* TAB 1: Info, Owner, Unlock Date, Status */}
             {tab === 'info' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {!perms.canEditInfoAndSchedule && (
+                  <p
+                    className="text-[12px] px-3 py-2 rounded-xl border"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Chế độ chỉ xem — Admin chưa cấp quyền sửa <strong>Thông tin &amp; Lịch</strong> cho tài khoản của bạn.
+                  </p>
+                )}
+                <fieldset
+                  disabled={!perms.canEditInfoAndSchedule}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 disabled:opacity-70"
+                >
                   <label className="space-y-1 block sm:col-span-2">
                     <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                       Chủ đề bài học
@@ -1262,9 +1353,9 @@ export function AdminPage() {
                       }}
                     />
                   </label>
-                </div>
+                </fieldset>
 
-                {/* Assign Owner */}
+                {/* Assign Owner (Admin only) */}
                 <div className="space-y-1.5">
                   <span className="text-[11.5px] font-semibold block" style={{ color: 'var(--text-muted)' }}>
                     Phân công người soạn
@@ -1276,8 +1367,9 @@ export function AdminPage() {
                         <button
                           key={owner}
                           type="button"
+                          disabled={!isAdmin}
                           onClick={() => stagePatch({ owner })}
-                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-[12.5px] font-semibold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                           style={{
                             backgroundColor: active ? 'var(--accent)' : 'var(--bg-panel)',
                             borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
@@ -1330,6 +1422,18 @@ export function AdminPage() {
             {/* TAB 2: Video & Subtitle Resolver */}
             {tab === 'video' && (
               <div className="space-y-4">
+                {!perms.canEditVideo && (
+                  <p
+                    className="text-[12px] px-3 py-2 rounded-xl border"
+                    style={{
+                      backgroundColor: 'var(--bg-panel)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Chế độ chỉ xem — Admin chưa cấp quyền thêm/sửa <strong>Video &amp; Phụ đề</strong> cho tài khoản của bạn.
+                  </p>
+                )}
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
                     <Link2
@@ -1339,10 +1443,11 @@ export function AdminPage() {
                     />
                     <input
                       type="text"
+                      disabled={!perms.canEditVideo}
                       value={videoUrlDraft}
                       onChange={(e) => setVideoUrlDraft(e.target.value)}
                       placeholder="https://youtu.be/..."
-                      className="w-full pl-8 pr-3 py-2 rounded-xl border text-[13px] outline-none"
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border text-[13px] outline-none disabled:opacity-60"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
                         borderColor: 'var(--border-subtle)',
@@ -1352,7 +1457,7 @@ export function AdminPage() {
                   </div>
                   <button
                     type="button"
-                    disabled={resolving}
+                    disabled={resolving || !perms.canEditVideo}
                     onClick={handleResolveVideo}
                     className="tactile-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
@@ -1430,12 +1535,25 @@ export function AdminPage() {
 
             {/* TAB 3: Google-Forms-style flexible Question Builder */}
             {tab === 'questions' && (
-              <QuestionBuilder
-                lessonId={displayLesson.id}
-                studyQuestions={displayLesson.studyQuestions}
-                videoQuestions={displayLesson.videoQuestions}
-                onChange={(bucket, next) => stagePatch({ [bucket]: next })}
-              />
+              perms.canEditQuestions ? (
+                <QuestionBuilder
+                  lessonId={displayLesson.id}
+                  studyQuestions={displayLesson.studyQuestions}
+                  videoQuestions={displayLesson.videoQuestions}
+                  onChange={(bucket, next) => stagePatch({ [bucket]: next })}
+                />
+              ) : (
+                <p
+                  className="text-[12.5px] px-4 py-3 rounded-xl border"
+                  style={{
+                    backgroundColor: 'var(--bg-panel)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Admin đã tạm khóa quyền sửa câu hỏi cho tài khoản của bạn.
+                </p>
+              )
             )}
           </section>
         </div>
