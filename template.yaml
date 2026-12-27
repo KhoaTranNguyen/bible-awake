@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Lời Hằng Sống — 100% AWS-native Serverless stack (S3 + CloudFront + API Gateway + Lambda + DynamoDB + Cognito)
+Description: BibleAwake — 100% AWS-native Serverless stack (S3 + CloudFront + API Gateway + Lambda + DynamoDB + Cognito)
 
 Parameters:
   Environment:
@@ -13,7 +13,7 @@ Parameters:
     Description: Verified Gmail address seeded as initial Admin
   CognitoDomainPrefix:
     Type: String
-    Description: Globally unique Hosted UI prefix (e.g. loi-hang-song-2027)
+    Description: Globally unique Hosted UI prefix (e.g. bible-awake-2027)
   GoogleClientId:
     Type: String
     Default: ''

@@ -44,7 +44,7 @@ export function TopNav({ rightSlot }: TopNavProps) {
           className="font-serif-bible text-sm font-semibold tracking-[0.06em] uppercase whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity"
           style={{ color: 'var(--text-primary)' }}
         >
-          Lời Hằng Sống
+          BibleAwake
         </button>
 
         {/* Center 3-page navigation (desktop/tablet; mobile uses MobileBottomNav) */}

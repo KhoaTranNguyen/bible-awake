@@ -1,4 +1,4 @@
-# Hướng dẫn Deploy AWS Serverless (100% AWS-Native)
+# Hướng dẫn Deploy AWS Serverless — BibleAwake (100% AWS-Native)
 
 Kiến trúc trong [`template.yaml`](file:///mnt/DATA/VSCode/BibleStudyWebsite/template.yaml):
 **S3 + CloudFront** (web & phụ đề `.vi.vtt`) · **API Gateway HTTP API + Lambda (Node.js 22)** · **DynamoDB (On-Demand)** · **Amazon Cognito (Google OAuth / Gmail)**.
@@ -16,11 +16,11 @@ sam --version
 ```bash
 sam build
 sam deploy --guided \
-  --stack-name loi-hang-song-prod \
+  --stack-name bible-awake-prod \
   --capabilities CAPABILITY_IAM
 ```
 Nhập các tham số:
-- `CognitoDomainPrefix`: tên duy nhất toàn cầu (vd: `loi-hang-song-2027`)
+- `CognitoDomainPrefix`: tên duy nhất toàn cầu (vd: `bible-awake-2027`)
 - `InitialAdminEmail`: Gmail thật của Admin (**Thảo**)
 - `GoogleClientId` / `GoogleClientSecret`: có thể để trống ở lần đầu, rồi điền sau khi tạo OAuth client trên Google Cloud Console.
 
