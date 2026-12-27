@@ -90,3 +90,43 @@ export function getUnlockedVideos(
     (l) => getLessonProgress(l, answers, completedVideoIds).videoUnlocked,
   );
 }
+
+export type EvaluationStatus = 'correct' | 'review' | 'reflection' | 'unanswered';
+
+export interface QuestionEvaluation {
+  status: EvaluationStatus;
+  label: string;
+}
+
+export function evaluateQuestion(
+  q: BaseQuestion,
+  ans: StudyAnswer | undefined,
+): QuestionEvaluation {
+  if (!isQuestionAnswered(q, ans)) {
+    return { status: 'unanswered', label: 'Chưa trả lời' };
+  }
+  if (q.kind === 'reflection') {
+    return { status: 'reflection', label: 'Suy ngẫm' };
+  }
+  if (q.kind === 'choice' || q.kind === 'multi') {
+    const selected = [...(ans?.selectedOptionIds ?? [])].sort();
+    const expected = (q.options ?? [])
+      .filter((o) => o.isCorrect)
+      .map((o) => o.id)
+      .sort();
+    const match =
+      selected.length === expected.length && selected.every((id, idx) => id === expected[idx]);
+    return match
+      ? { status: 'correct', label: 'Khớp ý văn bản' }
+      : { status: 'review', label: 'Cần xem lại' };
+  }
+  if (q.kind === 'cloze') {
+    const blanks = q.clozeBlanks ?? [];
+    const filled = ans?.clozeFilled ?? [];
+    const match = blanks.length > 0 && blanks.every((b, idx) => filled[idx] === b);
+    return match
+      ? { status: 'correct', label: 'Khớp câu gốc' }
+      : { status: 'review', label: 'Cần xem lại' };
+  }
+  return { status: 'reflection', label: 'Suy ngẫm' };
+}

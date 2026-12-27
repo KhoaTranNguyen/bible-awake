@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, ChevronDown, Lock, Play, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Lock, Plus } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
+import { StudyResultsView } from '../components/StudyResultsView';
 import { BIBLE_CHAPTERS, ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
 import { extractMentionToken, findVerseByMention } from '../lib/bibleRef';
@@ -34,6 +35,7 @@ export function StudyPage() {
   const [mobileTab, setMobileTab] = useState<'bible' | 'questions'>('bible');
   const [savedState, setSavedState] = useState<'saved' | 'saving'>('saved');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [showResults, setShowResults] = useState(false);
   const [mentionHint, setMentionHint] = useState<{
     questionId: string;
     verse: number;
@@ -163,6 +165,7 @@ export function StudyPage() {
     setSearchParams({ chapter: id });
     const firstQ = STUDY_QUESTIONS.find((q) => q.chapterId === id);
     if (firstQ) setActiveQuestionId(firstQ.id);
+    setShowResults(false);
     setPickerOpen(false);
   };
 
@@ -348,6 +351,7 @@ export function StudyPage() {
               answer={ans}
               refPrefix={chapter.book}
               savedState={savedState}
+              feedbackMode="deferred"
               mentionGuide={`Gõ @${chapter.chapter}:17 hoặc bấm + Trích dẫn bên trái`}
               mentionHint={
                 mentionHint && mentionHint.questionId === activeQuestion.id
@@ -443,24 +447,42 @@ export function StudyPage() {
           ) : (
             <button
               type="button"
-              onClick={() => {
-                const lesson = ROADMAP_LESSONS.find((l) => l.chapterId === chapter.id);
-                if (lesson) {
-                  setActiveVideoId(lesson.videoId);
-                  navigate(`/video?id=${lesson.videoId}`);
-                } else {
-                  navigate('/video');
-                }
-              }}
+              onClick={() => setShowResults(true)}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
             >
-              <Play size={13} strokeWidth={2.2} />
-              Xem video
+              Xem kết quả
+              <ArrowRight size={14} strokeWidth={2} />
             </button>
           )}
         </div>
       </div>
     </div>
+  );
+
+  const rightPane = showResults ? (
+    <StudyResultsView
+      book={chapter.book}
+      questions={chapterQuestions}
+      answers={answers}
+      onFocusVerses={(verses) => {
+        const firstVerse = verses[0];
+        if (firstVerse && verseRefs.current[firstVerse]) {
+          verseRefs.current[firstVerse]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }}
+      onEditAgain={() => setShowResults(false)}
+      onContinueToVideo={() => {
+        const lesson = ROADMAP_LESSONS.find((l) => l.chapterId === chapter.id);
+        if (lesson) {
+          setActiveVideoId(lesson.videoId);
+          navigate(`/video?id=${lesson.videoId}`);
+        } else {
+          navigate('/video');
+        }
+      }}
+    />
+  ) : (
+    flashcardPane
   );
 
   return (
@@ -531,7 +553,7 @@ export function StudyPage() {
             style={{ backgroundColor: 'var(--border-subtle)' }}
           />
           <Panel defaultSize={46} minSize={30}>
-            {flashcardPane}
+            {rightPane}
           </Panel>
         </PanelGroup>
       </div>
@@ -572,7 +594,7 @@ export function StudyPage() {
             </button>
           </div>
         </div>
-        <div className="flex-1 min-h-0">{mobileTab === 'bible' ? biblePane : flashcardPane}</div>
+        <div className="flex-1 min-h-0">{mobileTab === 'bible' ? biblePane : rightPane}</div>
       </div>
     </div>
   );

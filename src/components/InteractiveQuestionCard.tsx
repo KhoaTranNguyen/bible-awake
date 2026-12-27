@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Check, Lightbulb, RotateCcw, X } from 'lucide-react';
 import type { BaseQuestion, StudyAnswer, VerseCitation } from '../types';
 import { formatCitationLabel } from '../lib/bibleRef';
@@ -8,6 +9,8 @@ interface InteractiveQuestionCardProps {
   answer: StudyAnswer | undefined;
   refPrefix?: string;
   savedState: 'saved' | 'saving';
+  /** 'deferred' hides correctness & auto-insight until the summary screen (/study); 'instant' reveals inline (/video). */
+  feedbackMode?: 'deferred' | 'instant';
   bridgeNote?: {
     promptLabel: string;
     text: string;
@@ -30,6 +33,7 @@ export function InteractiveQuestionCard({
   answer,
   refPrefix,
   savedState,
+  feedbackMode = 'deferred',
   bridgeNote,
   mentionHint,
   mentionGuide,
@@ -38,7 +42,15 @@ export function InteractiveQuestionCard({
   onClozeChange,
   onRemoveCitation,
 }: InteractiveQuestionCardProps) {
+  const [hintOpen, setHintOpen] = useState(false);
+
+  // Reset hint toggle whenever user switches cards
+  useEffect(() => {
+    setHintOpen(false);
+  }, [question.id]);
+
   const answered = isQuestionAnswered(question, answer);
+  const isInstant = feedbackMode === 'instant';
   const selectedIds = answer?.selectedOptionIds ?? [];
   const blanksCount = question.clozeBlanks?.length ?? 0;
   const clozeFilled = answer?.clozeFilled ?? Array.from({ length: blanksCount }, () => null);
@@ -105,6 +117,7 @@ export function InteractiveQuestionCard({
           const idx = Number(match[1]);
           const filledWord = clozeFilled[idx];
           const isExact = filledWord && filledWord === question.clozeBlanks?.[idx];
+          const showClozeResult = isInstant && clozeComplete && Boolean(filledWord);
 
           return (
             <button
@@ -115,19 +128,17 @@ export function InteractiveQuestionCard({
               className="inline-flex items-center justify-center min-w-[78px] px-2.5 py-0.5 mx-1 rounded-lg border border-b-2 text-[16px] font-ui font-semibold align-baseline cursor-pointer transition-all"
               style={{
                 backgroundColor: filledWord
-                  ? clozeComplete
-                    ? isExact
-                      ? 'var(--sage-soft)'
-                      : 'var(--accent-soft)'
+                  ? showClozeResult && isExact
+                    ? 'var(--sage-soft)'
                     : 'var(--accent-soft)'
                   : 'var(--bg-card)',
                 borderColor: filledWord
-                  ? clozeComplete && isExact
+                  ? showClozeResult && isExact
                     ? 'var(--sage)'
                     : 'var(--accent)'
                   : 'var(--border-subtle)',
                 color: filledWord
-                  ? clozeComplete && isExact
+                  ? showClozeResult && isExact
                     ? 'var(--sage)'
                     : 'var(--accent)'
                   : 'var(--text-subtle)',
@@ -151,7 +162,7 @@ export function InteractiveQuestionCard({
         boxShadow: '0 4px 0 var(--border-subtle), 0 14px 32px rgba(31,30,26,0.05)',
       }}
     >
-      {/* Top Row: IBS Tag + Ref + Checkmark */}
+      {/* Top Row: Ref + IBS Tag + Hint Toggle Button + Completion Dot */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span
@@ -171,11 +182,11 @@ export function InteractiveQuestionCard({
         <span
           className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center border transition-colors"
           style={{
-            backgroundColor: answered ? 'var(--sage-soft)' : 'transparent',
-            borderColor: answered ? 'var(--sage)' : 'var(--border-subtle)',
-            color: answered ? 'var(--sage)' : 'var(--text-subtle)',
+            backgroundColor: answered ? 'var(--accent-soft)' : 'transparent',
+            borderColor: answered ? 'var(--accent)' : 'var(--border-subtle)',
+            color: answered ? 'var(--accent)' : 'var(--text-subtle)',
           }}
-          title={answered ? 'Đã hoàn thành thẻ này' : 'Chưa hoàn thành'}
+          title={answered ? 'Đã ghi nhận lựa chọn' : 'Chưa trả lời'}
         >
           <Check size={13} strokeWidth={2.5} />
         </span>
@@ -229,7 +240,7 @@ export function InteractiveQuestionCard({
           <div className="space-y-2">
             {(question.options ?? []).map((opt) => {
               const selected = selectedIds.includes(opt.id);
-              const showHint = answered && selected;
+              const showTone = isInstant && answered && selected;
               const tone = opt.isCorrect ? 'var(--sage)' : 'var(--accent)';
               const toneSoft = opt.isCorrect ? 'var(--sage-soft)' : 'var(--accent-soft)';
               return (
@@ -239,8 +250,8 @@ export function InteractiveQuestionCard({
                   onClick={() => toggleOption(opt.id)}
                   className="w-full text-left px-3.5 py-2.5 rounded-2xl border-[1.5px] flex items-start gap-3 cursor-pointer transition-all"
                   style={{
-                    backgroundColor: showHint ? toneSoft : selected ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                    borderColor: showHint ? tone : selected ? 'var(--accent)' : 'var(--border-subtle)',
+                    backgroundColor: showTone ? toneSoft : selected ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                    borderColor: showTone ? tone : selected ? 'var(--accent)' : 'var(--border-subtle)',
                     color: 'var(--text-primary)',
                   }}
                 >
@@ -249,8 +260,8 @@ export function InteractiveQuestionCard({
                       question.kind === 'choice' ? 'rounded-full' : 'rounded-[5px]'
                     }`}
                     style={{
-                      borderColor: selected ? (showHint ? tone : 'var(--accent)') : 'var(--border-subtle)',
-                      backgroundColor: selected ? (showHint ? tone : 'var(--accent)') : 'transparent',
+                      borderColor: selected ? (showTone ? tone : 'var(--accent)') : 'var(--border-subtle)',
+                      backgroundColor: selected ? (showTone ? tone : 'var(--accent)') : 'transparent',
                       color: '#FAF9F6',
                     }}
                   >
@@ -302,29 +313,41 @@ export function InteractiveQuestionCard({
         </div>
       )}
 
-      {/* Discovery Insight box (gentle amber/sage feedback, never harsh red X) */}
-      {answered && question.insight && (question.kind !== 'cloze' || clozeComplete) && (
-        <div
-          className="rounded-2xl border p-3.5 flex items-start gap-2.5 text-[13px] leading-relaxed"
-          style={{
-            backgroundColor: question.kind === 'cloze' && clozeMatches ? 'var(--sage-soft)' : 'var(--bg-quote)',
-            borderColor: question.kind === 'cloze' && clozeMatches ? 'var(--sage)' : 'var(--border-subtle)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <Lightbulb
-            size={15}
-            className="shrink-0 mt-0.5"
-            style={{ color: question.kind === 'cloze' && clozeMatches ? 'var(--sage)' : 'var(--accent)' }}
-          />
-          <div>
-            {question.kind === 'cloze' && (
-              <p className="font-semibold text-[12px] mb-0.5" style={{ color: clozeMatches ? 'var(--sage)' : 'var(--accent)' }}>
-                {clozeMatches ? 'Chính xác! Đúng trọng tâm câu gốc.' : 'Gợi ý: thử đổi lại thứ tự chip cho khớp câu gốc nhé.'}
+      {/* On-demand Hint Toggle Button (NEVER auto-shown while answering!) */}
+      {question.insight && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setHintOpen((o) => !o)}
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition-colors hover:opacity-85"
+            style={{
+              backgroundColor: hintOpen ? 'var(--bg-quote)' : 'transparent',
+              borderColor: 'var(--border-subtle)',
+              color: hintOpen ? 'var(--accent)' : 'var(--text-muted)',
+            }}
+          >
+            <Lightbulb size={13} strokeWidth={1.9} />
+            {hintOpen ? 'Ẩn gợi ý' : 'Xem gợi ý'}
+          </button>
+
+          {hintOpen && (
+            <div
+              className="rounded-2xl border p-3.5 text-[13px] leading-relaxed"
+              style={{
+                backgroundColor:
+                  isInstant && question.kind === 'cloze' && clozeMatches
+                    ? 'var(--sage-soft)'
+                    : 'var(--bg-quote)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <p className="text-[11px] font-medium mb-1" style={{ color: 'var(--text-subtle)' }}>
+                Gợi ý giúp nhìn lại từ khóa, không đưa thẳng đáp án
               </p>
-            )}
-            <p>{question.insight}</p>
-          </div>
+              <p>{question.insight}</p>
+            </div>
+          )}
         </div>
       )}
 
