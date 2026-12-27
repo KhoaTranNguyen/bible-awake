@@ -8,8 +8,10 @@ import {
   Download,
   Film,
   HelpCircle,
+  LayoutList,
   Link2,
   Loader2,
+  PanelLeft,
   Plus,
   RotateCcw,
   Search,
@@ -17,6 +19,7 @@ import {
   User,
 } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
+import { CurriculumStageList } from '../components/CurriculumStageList';
 import {
   CURRICULUM_TOTAL_STAGES,
   REWIND_CHECKPOINTS,
@@ -32,6 +35,7 @@ import {
 import type { QuestionKind } from '../types';
 
 type EditorTab = 'info' | 'video' | 'questions';
+type AdminViewMode = 'editor' | 'stages';
 type OwnerFilter = 'all' | CurriculumOwner;
 type StatusFilter = 'all' | LessonContentStatus;
 
@@ -54,6 +58,7 @@ export function AdminPage() {
   const { overrides, updateLesson, resetLesson } = useAdminStore();
   const lessons = useMemo(() => getAllMergedLessons(overrides), [overrides]);
 
+  const [viewMode, setViewMode] = useState<AdminViewMode>('editor');
   const [selectedId, setSelectedId] = useState<string>(lessons[0]?.id ?? '');
   const [tab, setTab] = useState<EditorTab>('info');
   const [search, setSearch] = useState('');
@@ -204,19 +209,55 @@ export function AdminPage() {
       <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-6 pb-20">
         {/* Header & KPI Row */}
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
-          <div>
-            <p
-              className="font-mono-ref text-[10.5px] tracking-[0.18em] uppercase"
-              style={{ color: 'var(--text-subtle)' }}
+          <div className="space-y-2.5">
+            <div>
+              <p
+                className="font-mono-ref text-[10.5px] tracking-[0.18em] uppercase"
+                style={{ color: 'var(--text-subtle)' }}
+              >
+                Không gian biên soạn · Lời Hằng Sống
+              </p>
+              <h1
+                className="font-serif-bible text-2xl sm:text-3xl font-semibold mt-0.5"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                Quản Lý 78 Bài Học &amp; 26 Chặng
+              </h1>
+            </div>
+
+            {/* 2-mode layout switcher for easy comparison */}
+            <div
+              className="inline-flex items-center p-1 rounded-full border gap-1"
+              style={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)' }}
+              role="tablist"
+              aria-label="Chế độ hiển thị trang quản trị"
             >
-              Không gian biên soạn · Lời Hằng Sống
-            </p>
-            <h1
-              className="font-serif-bible text-2xl sm:text-3xl font-semibold mt-0.5"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              Quản Lý 78 Bài Học &amp; 26 Chặng
-            </h1>
+              {[
+                { id: 'editor' as const, label: 'Trình soạn 2 cột', icon: PanelLeft },
+                { id: 'stages' as const, label: 'Danh sách chặng', icon: LayoutList },
+              ].map((m) => {
+                const Icon = m.icon;
+                const active = viewMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setViewMode(m.id)}
+                    className="inline-flex items-center gap-1.5 text-[12px] font-medium px-3 py-1.5 rounded-full cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-card)' : 'transparent',
+                      color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                      boxShadow: active ? 'var(--shadow-card)' : 'none',
+                    }}
+                  >
+                    <Icon size={13} />
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-4 gap-2 sm:gap-2.5 text-center">
@@ -245,6 +286,10 @@ export function AdminPage() {
           </div>
         </header>
 
+        {viewMode === 'stages' ? (
+          <CurriculumStageList />
+        ) : (
+        <>
         {/* Filter Bar */}
         <div
           className="rounded-2xl border p-3 mb-5 flex flex-wrap items-center gap-2.5"
@@ -965,6 +1010,8 @@ export function AdminPage() {
             )}
           </section>
         </div>
+        </>
+        )}
       </main>
     </div>
   );
