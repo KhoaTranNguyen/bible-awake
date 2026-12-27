@@ -139,9 +139,11 @@ export function RoadmapPage() {
 
   const getWalkerTarget = (idx: number) => {
     const node = lessonNodeByIdx.get(idx) ?? items[0];
+    // Always place Bé Lữ Khách on the OPPOSITE side of the node's title label
+    // so neither the avatar nor its speech bubble can ever cover the title.
     return {
-      x: node.side === 'left' ? node.x - 102 : node.x + 28,
-      y: node.y - 72,
+      x: node.side === 'left' ? node.x + 38 : node.x - 108,
+      y: node.y - 54,
     };
   };
 
@@ -587,30 +589,36 @@ export function RoadmapPage() {
               })}
             </svg>
 
-            {/* Animated SVG Pilgrim Character */}
-            <div
-              className="absolute pointer-events-auto cursor-pointer select-none"
-              style={{
-                left: `${(walkerPos.x / SVG_WIDTH) * 100}%`,
-                top: `${(walkerPos.y / svgHeight) * 100}%`,
-                width: '74px',
-              }}
-              onClick={triggerJump}
-              title={`Bấm để chọc ${profile.characterName}!`}
-            >
-              <div
-                className="relative mb-0.5 px-2.5 py-1 rounded-xl text-[11px] font-medium whitespace-nowrap text-center border -translate-x-2"
-                style={{
-                  backgroundColor: 'var(--bg-card)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                  boxShadow: 'var(--shadow-card)',
-                }}
-              >
-                {bubble}
-              </div>
-              <PilgrimAvatar outfit={profile.outfit} size={70} walking={walking} jumping={jumping} />
-            </div>
+            {/* Animated SVG Pilgrim Character (always opposite the active title) */}
+            {(() => {
+              const activeNode = lessonNodeByIdx.get(selectedIdx) ?? items[0];
+              const bubbleAlignClass = activeNode.side === 'left' ? 'left-0' : 'right-0';
+              return (
+                <div
+                  className="absolute pointer-events-auto cursor-pointer select-none z-10"
+                  style={{
+                    left: `${(walkerPos.x / SVG_WIDTH) * 100}%`,
+                    top: `${(walkerPos.y / svgHeight) * 100}%`,
+                    width: '68px',
+                  }}
+                  onClick={triggerJump}
+                  title={`Bấm để chọc ${profile.characterName}!`}
+                >
+                  <div
+                    className={`pointer-events-none absolute bottom-full mb-1 ${bubbleAlignClass} px-2.5 py-1 rounded-xl text-[11px] font-medium whitespace-nowrap text-center border`}
+                    style={{
+                      backgroundColor: 'var(--bg-card)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                      boxShadow: 'var(--shadow-card)',
+                    }}
+                  >
+                    {bubble}
+                  </div>
+                  <PilgrimAvatar outfit={profile.outfit} size={66} walking={walking} jumping={jumping} />
+                </div>
+              );
+            })()}
           </div>
 
           {/* Floating Active Lesson Card */}
