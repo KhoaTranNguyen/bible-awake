@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Moon,
-  Sun,
-  BookOpen,
   Lock,
   SlidersHorizontal,
   User,
   LogOut,
-  X,
 } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { useAuth } from '../context/AuthContext';
-import { ROADMAP_LESSONS } from '../data/seedData';
 import { CURRICULUM_TOTAL_LESSONS } from '../data/curriculumTemplate';
-import { countCompletedLessons, getLessonProgress } from '../lib/progress';
+import {
+  canBypassLessonLock,
+  countCompletedLessons,
+  getCurriculumLessonProgress,
+} from '../lib/progress';
+import { getAllMergedLessons, useAdminStore } from '../store/useAdminStore';
 import { PilgrimAvatar } from './PilgrimAvatar';
+import { BrandLogo } from './BrandLogo';
 
 interface TopNavProps {
   rightSlot?: React.ReactNode;
@@ -23,13 +24,24 @@ interface TopNavProps {
 
 const NAV_ITEMS = [
   { to: '/roadmap', label: 'Lộ trình' },
-  { to: '/study', label: 'Đọc' },
-  { to: '/video', label: 'Video' },
+  { to: '/study', label: 'Quan sát' },
+  { to: '/video', label: 'Suy ngẫm & Áp dụng' },
+  { to: '/ending', label: 'Kết bài' },
 ];
 
 export function TopNav({ rightSlot }: TopNavProps) {
-  const { theme, cycleTheme, profile, activeLessonId, answers, completedVideoIds } = useAppStore();
+  const {
+    profile,
+    activeLessonId,
+    answers,
+    videoAnswers,
+    completedVideoIds,
+    submittedVideoIds,
+  } = useAppStore();
   const { isStaff, role, name, email, adminPreviewAsLearner, signOut } = useAuth();
+  const overrides = useAdminStore((s) => s.overrides);
+  const customLessons = useAdminStore((s) => s.customLessons);
+  const ownerGroupEmails = useAdminStore((s) => s.ownerGroupEmails);
   const navigate = useNavigate();
   const location = useLocation();
   const isProfile = location.pathname === '/profile';
@@ -60,20 +72,51 @@ export function TopNav({ rightSlot }: TopNavProps) {
   }, [menuOpen]);
 
   const viewer = {
-    role: role === 'admin' && adminPreviewAsLearner ? ('learner' as const) : role,
+    role:
+      (role === 'admin' || role === 'mod') && adminPreviewAsLearner
+        ? ('learner' as const)
+        : role,
     name,
   };
-  const currentLesson =
-    ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[0];
-  const isVideoLocked = !getLessonProgress(currentLesson, answers, completedVideoIds, viewer).videoUnlocked;
-  const completedCount = countCompletedLessons(answers, completedVideoIds);
+  const mergedLessons = getAllMergedLessons(overrides, customLessons, ownerGroupEmails);
+  const activeMergedLesson =
+    mergedLessons.find((l) => l.id === activeLessonId) ?? mergedLessons[0];
+  const activeMergedProg = activeMergedLesson
+    ? getCurriculumLessonProgress(
+        activeMergedLesson,
+        answers,
+        completedVideoIds,
+        undefined,
+        viewer,
+        overrides,
+        mergedLessons,
+        videoAnswers,
+      )
+    : null;
+  const isStudyLocked = activeMergedProg ? !activeMergedProg.unlocked : false;
+  const isVideoLocked = activeMergedLesson
+    ? !canBypassLessonLock(activeMergedLesson, viewer) &&
+      (isStudyLocked ||
+        !activeMergedProg ||
+        activeMergedProg.studyTotal === 0 ||
+        activeMergedProg.studyDone < activeMergedProg.studyTotal)
+    : false;
+  const isEndingLocked = activeMergedLesson
+    ? !canBypassLessonLock(activeMergedLesson, viewer) &&
+      !submittedVideoIds.includes(activeMergedLesson.videoId) &&
+      !activeMergedProg?.videoDone
+    : false;
+  const completedCount = countCompletedLessons(
+    answers,
+    completedVideoIds,
+    overrides,
+    videoAnswers,
+    mergedLessons,
+  );
 
   const displayName = name || profile.displayName || profile.characterName || 'Người học';
   const displayEmail = email || profile.email || '';
   const roleLabel = role === 'admin' ? 'Admin' : role === 'mod' ? 'Mod' : 'Học viên';
-
-  const ThemeIcon = theme === 'dark' ? Sun : theme === 'sepia' ? BookOpen : Moon;
-  const themeLabel = theme === 'light' ? 'Sáng' : theme === 'sepia' ? 'Giấy cũ' : 'Tối';
 
   const handleSignOut = () => {
     setMenuOpen(false);
@@ -94,10 +137,10 @@ export function TopNav({ rightSlot }: TopNavProps) {
         <button
           type="button"
           onClick={() => navigate('/roadmap')}
-          className="font-serif-bible text-[13.5px] sm:text-sm font-semibold tracking-[0.06em] uppercase whitespace-nowrap shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-          style={{ color: 'var(--text-primary)' }}
+          aria-label="BibleAwake Tân Phú — Về Lộ trình"
+          className="shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
         >
-          BibleAwake
+          <BrandLogo size="sm" />
         </button>
 
         {/* Center 3-page navigation (desktop/tablet; mobile uses MobileBottomNav) */}
@@ -116,7 +159,9 @@ export function TopNav({ rightSlot }: TopNavProps) {
                 <>
                   <span className="inline-flex items-center gap-1">
                     {item.label}
-                    {item.to === '/video' && isVideoLocked && (
+                    {((item.to === '/study' && isStudyLocked) ||
+                      (item.to === '/video' && isVideoLocked) ||
+                      (item.to === '/ending' && isEndingLocked)) && (
                       <Lock size={11} strokeWidth={2} style={{ color: 'var(--text-subtle)' }} />
                     )}
                   </span>
@@ -140,27 +185,29 @@ export function TopNav({ rightSlot }: TopNavProps) {
             <button
               type="button"
               onClick={() => navigate('/admin')}
-              title="Quản lý lộ trình & video (Admin/Mod)"
+              title="Quản lý lộ trình, câu hỏi & video"
               aria-label="Mở trang quản trị"
-              className="w-9 h-9 md:w-7 md:h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
-              style={{
-                color: location.pathname === '/admin' ? 'var(--accent)' : 'var(--text-muted)',
-              }}
+              className="h-8 md:h-[30px] px-2.5 sm:px-3 rounded-xl border-[1.5px] inline-flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer active:translate-y-0.5 transition-all whitespace-nowrap hover:opacity-90"
+              style={
+                location.pathname === '/admin'
+                  ? {
+                      backgroundColor: 'var(--accent)',
+                      borderColor: 'var(--accent-lip)',
+                      color: 'var(--accent-ink)',
+                      boxShadow: '0 2px 0 var(--accent-lip)',
+                    }
+                  : {
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent)',
+                      color: 'var(--accent)',
+                      boxShadow: '0 2px 0 color-mix(in srgb, var(--accent) 26%, transparent)',
+                    }
+              }
             >
-              <SlidersHorizontal size={16} strokeWidth={1.8} className="md:w-[14px] md:h-[14px]" />
+              <SlidersHorizontal size={14} strokeWidth={2.2} />
+              <span>Quản trị</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={cycleTheme}
-            title={`Chế độ màu: ${themeLabel} (bấm để đổi)`}
-            aria-label={`Đổi giao diện, hiện tại: ${themeLabel}`}
-            className="w-9 h-9 md:w-7 md:h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:opacity-80"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <ThemeIcon size={16} strokeWidth={1.7} className="md:w-[15px] md:h-[15px]" />
-          </button>
 
           {/* Avatar trigger + Quick Account Popover (desktop only; mobile merges avatar into MobileBottomNav "Hồ sơ") */}
           <div ref={menuRef} className="hidden md:flex relative items-center">
@@ -184,31 +231,28 @@ export function TopNav({ rightSlot }: TopNavProps) {
             </button>
 
             {menuOpen && (
-              <>
-                {/* Mobile backdrop */}
-                <div
-                  className="md:hidden fixed inset-0 z-40"
-                  style={{ backgroundColor: 'rgba(15, 23, 42, 0.35)' }}
-                  onClick={() => setMenuOpen(false)}
-                />
-
-                <div
-                  role="menu"
-                  aria-label="Menu tài khoản"
-                  className="fixed inset-x-3 bottom-3 z-50 md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-10 md:w-64 rounded-2xl border overflow-hidden"
-                  style={{
-                    backgroundColor: 'var(--bg-card)',
-                    borderColor: 'var(--border-subtle)',
-                    boxShadow: 'var(--shadow-card)',
-                  }}
-                >
+              <div
+                role="menu"
+                aria-label="Menu tài khoản"
+                className="absolute right-0 top-10 w-64 rounded-2xl border overflow-hidden z-50"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-subtle)',
+                  boxShadow: 'var(--shadow-card)',
+                }}
+              >
                   {/* Group 1: Identity Header */}
                   <div className="p-4 flex items-center gap-3">
                     <div
                       className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 border"
                       style={{
                         backgroundColor: 'var(--bg-panel)',
-                        borderColor: role === 'admin' ? 'var(--accent)' : 'var(--border-subtle)',
+                        borderColor:
+                          role === 'admin'
+                            ? 'var(--accent)'
+                            : role === 'mod'
+                              ? 'var(--sage)'
+                              : 'var(--border-subtle)',
                       }}
                     >
                       <PilgrimAvatar outfit={profile.outfit} size={36} compact showShadow={false} />
@@ -225,8 +269,17 @@ export function TopNav({ rightSlot }: TopNavProps) {
                           className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
                           style={{
                             backgroundColor:
-                              role === 'admin' ? 'var(--accent-soft)' : 'var(--bg-panel)',
-                            color: role === 'admin' ? 'var(--accent)' : 'var(--text-muted)',
+                              role === 'admin'
+                                ? 'var(--accent-soft)'
+                                : role === 'mod'
+                                  ? 'var(--sage-soft)'
+                                  : 'var(--bg-panel)',
+                            color:
+                              role === 'admin'
+                                ? 'var(--accent)'
+                                : role === 'mod'
+                                  ? 'var(--sage)'
+                                  : 'var(--text-muted)',
                           }}
                         >
                           {roleLabel}
@@ -241,15 +294,6 @@ export function TopNav({ rightSlot }: TopNavProps) {
                         </p>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setMenuOpen(false)}
-                      aria-label="Đóng menu"
-                      className="md:hidden p-1 rounded-full cursor-pointer"
-                      style={{ color: 'var(--text-subtle)' }}
-                    >
-                      <X size={16} />
-                    </button>
                   </div>
 
                   {/* Group 2: Quick Navigation */}
@@ -320,7 +364,6 @@ export function TopNav({ rightSlot }: TopNavProps) {
                     </button>
                   </div>
                 </div>
-              </>
             )}
           </div>
         </div>

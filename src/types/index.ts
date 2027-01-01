@@ -1,10 +1,21 @@
-export type ThemeMode = 'light' | 'sepia' | 'dark';
+export type ThemeMode = 'light' | 'dark';
 export type TranslationMode = 'vi' | 'en' | 'parallel';
 export type SubtitleMode = 'vi' | 'en' | 'bilingual';
 
 export type OutfitId = 'sage' | 'bronze' | 'indigo' | 'linen';
 
 export type QuestionKind = 'choice' | 'multi' | 'cloze' | 'reflection';
+
+export type EndingCardKind = 'funfact' | 'crossref' | 'aftercredit';
+
+export interface EndingCard {
+  id: string;
+  kind: EndingCardKind;
+  title: string;
+  body: string;
+  verseRef?: string;
+  verseText?: string;
+}
 
 export interface QuestionOption {
   id: string;
@@ -35,9 +46,13 @@ export interface VerseCitation {
   text: string;
 }
 
+export type QuestionSection = 'observation' | 'reflection' | 'application';
+
 export interface BaseQuestion {
   id: string;
   kind: QuestionKind;
+  section?: QuestionSection;
+  optional?: boolean;
   tag: string; // e.g. 'Quan sát · Tương phản'
   refLabel: string;
   prompt: string;
@@ -47,6 +62,9 @@ export interface BaseQuestion {
   clozeTemplate?: string; // Uses {{0}}, {{1}} placeholders
   clozeBlanks?: string[];
   clozeBank?: string[];
+  timestampSec?: number;
+  sermonQuote?: string;
+  verseRef?: string;
 }
 
 export interface StudyQuestion extends BaseQuestion {
@@ -122,4 +140,39 @@ export interface ActivityDay {
   date: string; // YYYY-MM-DD
   minutes: number;
   level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface SubmissionSnapshot {
+  kind: 'study' | 'video';
+  targetId: string;
+  lessonId?: string;
+  submittedAt: number;
+  questions: BaseQuestion[];
+  answers: Record<string, StudyAnswer>;
+  summary: {
+    gradedCount: number;
+    correctCount: number;
+    reflectionCount: number;
+    maxPoints?: number;
+    bonusMaxPoints?: number;
+    autoScore?: number;
+    bonusEarned?: number;
+    pendingManualPoints?: number;
+  };
+  review?: {
+    status: 'pending' | 'reviewed';
+    reviewedBy?: string;
+    reviewedAt?: number;
+    comment?: string;
+    questionFeedback?: Record<string, string>;
+  };
+}
+
+export interface PassageRange {
+  id: string;
+  book: string;
+  startChapter: number;
+  startVerse?: number;
+  endChapter?: number;
+  endVerse?: number;
 }

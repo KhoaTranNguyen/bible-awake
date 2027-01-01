@@ -1,28 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Eye, EyeOff, Lock, Pencil, Play, ArrowRight, Sparkles, Star, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Clock, Eye, EyeOff, Lock, Pencil, Play, ArrowRight, RotateCcw, Sparkles, Star, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
+import { StageIntroEditorModal } from '../components/StageIntroEditorModal';
 import { ROADMAP_LESSONS } from '../data/seedData';
 import {
   CURRICULUM_LESSONS,
-  CURRICULUM_TOTAL_LESSONS,
   REWIND_CHECKPOINTS,
   type LessonTemplate,
   type RewindCheckpointTemplate,
 } from '../data/curriculumTemplate';
 import { useAppStore } from '../store/useAppStore';
-import { useAdminStore } from '../store/useAdminStore';
+import {
+  useAdminStore,
+  getAllMergedLessons,
+  getEffectiveStudyQuestions,
+  getEffectiveVideoQuestions,
+  type LessonDraftOverride,
+} from '../store/useAdminStore';
 import { useTeamStore } from '../store/useTeamStore';
 import { awsApi, isAwsApiConfigured } from '../lib/apiClient';
 import { useAuth } from '../context/AuthContext';
 import {
   canBypassLessonLock,
   countCompletedLessons,
+  formatStageEndCountdown,
   formatUnlockCountdown,
+  getCurrentActiveStage,
   getCurriculumLessonProgress,
   getLessonProgress,
+  getStageWindow,
   isAssignedModLesson,
+  isLessonStageEnded,
   type LessonViewerContext,
 } from '../lib/progress';
 
@@ -115,16 +125,25 @@ function resolveCurveSide(
 
 function buildEndlessPath(
   layout: RoadmapLayout,
+  lessons: LessonTemplate[] = CURRICULUM_LESSONS,
 ): { items: PathItem[]; curveD: string; svgHeight: number } {
   const items: PathItem[] = [];
+  let currentY = layout.startY;
   let row = 0;
   let lastSide: 'left' | 'right' = 'left';
+  // Extra vertical clearance between stages to seat the Option B Stage Intro Card cleanly
+  const stageGap = layout.svgWidth < 450 ? 116 : 108;
 
-  for (let i = 0; i < CURRICULUM_LESSONS.length; i++) {
-    const lesson = CURRICULUM_LESSONS[i];
+  for (let i = 0; i < lessons.length; i++) {
+    const lesson = lessons[i];
+    if (i === 0) {
+      currentY += layout.svgWidth < 450 ? 104 : 96;
+    } else if (lesson.stage !== lessons[i - 1].stage) {
+      currentY += stageGap;
+    }
     const wave = Math.sin((row * Math.PI) / 2.6 + 0.35);
     const x = Math.round(layout.centerX + wave * layout.amplitudeX);
-    const y = layout.startY + row * layout.stepY;
+    const y = currentY;
     const side = resolveCurveSide(x, layout.centerX, lastSide);
     lastSide = side;
 
@@ -138,25 +157,38 @@ function buildEndlessPath(
       lessonIdx: i,
     });
     row += 1;
+    currentY += layout.stepY;
 
-    if ((i + 1) % 3 === 0) {
-      const checkpoint = REWIND_CHECKPOINTS[Math.floor(i / 3)];
-      if (checkpoint) {
-        const rwWave = Math.sin((row * Math.PI) / 2.6 + 0.35);
-        const rx = Math.round(layout.centerX + rwWave * layout.amplitudeX);
-        const ry = layout.startY + row * layout.stepY;
-        const rSide = resolveCurveSide(rx, layout.centerX, lastSide);
-        lastSide = rSide;
-        items.push({
-          kind: 'rewind',
-          key: checkpoint.id,
-          x: rx,
-          y: ry,
-          side: rSide,
-          checkpoint,
-        });
-        row += 1;
-      }
+    const isStageEnd = i === lessons.length - 1 || lessons[i + 1].stage !== lesson.stage;
+    if (isStageEnd) {
+      const stageLessons = lessons.filter((l) => l.stage === lesson.stage);
+      const checkpoint: RewindCheckpointTemplate =
+        REWIND_CHECKPOINTS.find((cp) => cp.stage === lesson.stage) ?? {
+          stage: lesson.stage,
+          id: `rewind-s${lesson.stage}`,
+          title: `Nhìn lại · Chặng ${lesson.stage}`,
+          afterLessonIndex: lesson.index,
+          lessonIds: stageLessons.map((l) => l.id),
+          topics: stageLessons.map((l) => l.topic),
+          unlockDate: lesson.unlockDate,
+          unlockDateDisplay: lesson.unlockDateDisplay,
+          status: 'ready',
+        };
+      const rwWave = Math.sin((row * Math.PI) / 2.6 + 0.35);
+      const rx = Math.round(layout.centerX + rwWave * layout.amplitudeX);
+      const ry = currentY;
+      const rSide = resolveCurveSide(rx, layout.centerX, lastSide);
+      lastSide = rSide;
+      items.push({
+        kind: 'rewind',
+        key: checkpoint.id,
+        x: rx,
+        y: ry,
+        side: rSide,
+        checkpoint,
+      });
+      row += 1;
+      currentY += layout.stepY;
     }
   }
 
@@ -176,11 +208,82 @@ function buildEndlessPath(
   return { items, curveD, svgHeight: lastY + 180 };
 }
 
+const STAGE_INTRO_SCRIPTS: Record<number, { summary: string; verse?: string }> = {
+  1: {
+    summary: 'Nhận diện con người mới trong Đấng Christ — nền tảng để sống khác biệt mỗi ngày.',
+    verse: '“Vậy, nếu ai ở trong Đấng Christ, người ấy là tạo vật mới.” — 2 Cô-rinh-tô 5:17',
+  },
+  2: {
+    summary: 'Học cách tin cậy bàn tay tể trị của Chúa ngay giữa những ngã rẽ chưa rõ đáp án.',
+    verse: '“Mọi sự hiệp lại làm ích cho kẻ yêu mến Đức Chúa Trời.” — Rô-ma 8:28',
+  },
+  3: {
+    summary: 'Cùng nhìn lại nền tảng đức tin và những nguyên tắc nâng đỡ hành trình thuộc linh.',
+  },
+};
+
+function getStageIntro(
+  stage: number,
+  stageIntroOverrides: Record<number, { title?: string; summary?: string; verse?: string }> = {},
+  allLessons: LessonTemplate[] = CURRICULUM_LESSONS,
+): { title?: string; summary: string; verse?: string } {
+  const custom = stageIntroOverrides[stage];
+  const base = STAGE_INTRO_SCRIPTS[stage];
+  const stageLessons = allLessons.filter((l) => l.stage === stage);
+  const books = Array.from(new Set(stageLessons.map((l) => l.book))).join(', ');
+  const topic = stageLessons[0]?.topic ?? `Chặng ${stage}`;
+  const defaultSummary =
+    base?.summary ??
+    (books
+      ? `Khám phá chủ đề “${topic}” qua ${stageLessons.length} bài học từ sách ${books}.`
+      : `Cùng suy ngẫm chủ đề “${topic}” qua ${stageLessons.length} bài học ngắn.`);
+  return {
+    title: custom?.title !== undefined ? custom.title.trim() : topic,
+    summary: custom?.summary !== undefined ? custom.summary.trim() : defaultSummary,
+    verse: custom?.verse !== undefined ? custom.verse.trim() || undefined : base?.verse,
+  };
+}
+
 export function RoadmapPage() {
   const navigate = useNavigate();
   const auth = useAuth();
   const ownerGroupEmails = useAdminStore((s) => s.ownerGroupEmails);
   const overrides = useAdminStore((s) => s.overrides);
+  const customLessons = useAdminStore((s) => s.customLessons);
+  const stageIntroOverrides = useAdminStore((s) => s.stageIntroOverrides);
+  const rewindOverrides = useAdminStore((s) => s.rewindOverrides);
+  const hydrateOverrides = useAdminStore((s) => s.hydrateOverrides);
+
+  useEffect(() => {
+    if (!isAwsApiConfigured) return;
+    let cancelled = false;
+    const req = auth.isStaff ? awsApi.listAdminLessons() : awsApi.listLessons();
+    req
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, LessonDraftOverride> = {};
+        for (const raw of (res.lessons ?? []) as Array<Record<string, unknown>>) {
+          const id = typeof raw.id === 'string' ? raw.id : null;
+          if (!id) continue;
+          const updatedAt =
+            typeof raw.updatedAt === 'string'
+              ? Date.parse(raw.updatedAt) || 0
+              : typeof raw.updatedAt === 'number'
+                ? raw.updatedAt
+                : 0;
+          map[id] = { ...(raw as LessonDraftOverride), updatedAt };
+        }
+        if (Object.keys(map).length > 0) hydrateOverrides(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.isStaff, hydrateOverrides]);
+  const mergedLessons = useMemo(
+    () => getAllMergedLessons(overrides, customLessons, ownerGroupEmails),
+    [overrides, customLessons, ownerGroupEmails],
+  );
   const localMembers = useTeamStore((s) => s.members);
   const [remoteMembers, setRemoteMembers] = useState<Array<{ email: string; name: string }> | null>(null);
 
@@ -226,15 +329,23 @@ export function RoadmapPage() {
       ov && 'ownerEmail' in ov
         ? ov.ownerEmail
         : ownerGroupEmails[effectiveOwner] ?? null;
-    if (!rawEmail) return { name: null, initial: '?' };
-    const matchedName = memberNameByEmail.get(rawEmail.trim().toLowerCase());
-    if (!matchedName) return { name: null, initial: '?' };
-    // Take first letter of the first word (or last word? Use first char of trimmed display name, uppercase)
-    return { name: matchedName, initial: matchedName.charAt(0).toUpperCase() || '?' };
+    if (rawEmail) {
+      const matchedName = memberNameByEmail.get(rawEmail.trim().toLowerCase());
+      if (matchedName) {
+        return { name: matchedName, initial: matchedName.charAt(0).toUpperCase() || '?' };
+      }
+    }
+    if (effectiveOwner) {
+      return { name: effectiveOwner, initial: effectiveOwner.charAt(0).toUpperCase() || '?' };
+    }
+    return { name: null, initial: '?' };
   };
   const viewer: LessonViewerContext = useMemo(
     () => ({
-      role: auth.role === 'admin' && auth.adminPreviewAsLearner ? 'learner' : auth.role,
+      role:
+        (auth.role === 'admin' || auth.role === 'mod') && auth.adminPreviewAsLearner
+          ? 'learner'
+          : auth.role,
       name: auth.name,
       email: auth.email,
       ownerGroupEmails,
@@ -245,11 +356,16 @@ export function RoadmapPage() {
     profile,
     activeLessonId,
     answers,
+    videoAnswers,
+    highlights,
     completedVideoIds,
-    rewindCompleted,
+    submittedStudyChapterIds,
+    submittedVideoIds,
+    completedRewindStages,
     setActiveLessonId,
     setActiveChapterId,
     setActiveVideoId,
+    resetLessonProgress,
   } = useAppStore();
 
   const [isMobile, setIsMobile] = useState(() =>
@@ -263,7 +379,10 @@ export function RoadmapPage() {
   }, []);
 
   const layout = isMobile ? MOBILE_LAYOUT : DESKTOP_LAYOUT;
-  const { items, curveD, svgHeight } = useMemo(() => buildEndlessPath(layout), [layout]);
+  const { items, curveD, svgHeight } = useMemo(
+    () => buildEndlessPath(layout, mergedLessons),
+    [layout, mergedLessons],
+  );
   const lessonNodeByIdx = useMemo(() => {
     const map = new Map<number, PathItem>();
     for (const item of items) {
@@ -274,26 +393,38 @@ export function RoadmapPage() {
 
   // Player's real frontier lesson where Bé Lữ Khách calmly stands (Duolingo-style: mascot does NOT chase taps)
   const frontierIdx = useMemo(() => {
-    const firstOpen = CURRICULUM_LESSONS.findIndex((lesson) => {
-      const p = getCurriculumLessonProgress(lesson, answers, completedVideoIds, undefined, viewer);
+    const firstOpen = mergedLessons.findIndex((lesson) => {
+      const p = getCurriculumLessonProgress(
+        lesson,
+        answers,
+        completedVideoIds,
+        undefined,
+        viewer,
+        overrides,
+        mergedLessons,
+        videoAnswers,
+        stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
       return p.unlocked && !p.completed;
     });
     if (firstOpen !== -1) return firstOpen;
-    const saved = CURRICULUM_LESSONS.findIndex((l) => l.id === activeLessonId);
+    const saved = mergedLessons.findIndex((l) => l.id === activeLessonId);
     return Math.max(0, saved);
-  }, [answers, completedVideoIds, viewer, activeLessonId]);
+  }, [mergedLessons, overrides, answers, completedVideoIds, videoAnswers, viewer, activeLessonId, stageIntroOverrides]);
 
   const initialIdx = frontierIdx;
   const [selectedIdx, setSelectedIdx] = useState(initialIdx);
+  const [selectedRewindKey, setSelectedRewindKey] = useState<string | null>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [stagePickerOpen, setStagePickerOpen] = useState(false);
-  const [visibleStage, setVisibleStage] = useState(() => CURRICULUM_LESSONS[initialIdx]?.stage ?? 1);
+  const [editingStageIntro, setEditingStageIntro] = useState<number | null>(null);
+  const [visibleStage, setVisibleStage] = useState(() => mergedLessons[initialIdx]?.stage ?? 1);
   const [activeNodeOffscreen, setActiveNodeOffscreen] = useState(false);
   const [activeNodeDirection, setActiveNodeDirection] = useState<'up' | 'down'>('up');
   const [jumping, setJumping] = useState(false);
 
   const jumpTimerRef = useRef<number | null>(null);
   const nodeRefs = useRef<Record<string, SVGGElement | null>>({});
+  const stageIntroRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const stageCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   useEffect(() => {
@@ -316,10 +447,25 @@ export function RoadmapPage() {
 
   const isStaffView = viewer.role === 'admin' || viewer.role === 'mod';
 
+  // Auto-advance learner to the active non-ended stage when their current lesson's stage has ended
+  useEffect(() => {
+    if (isStaffView) return;
+    const currentStage = mergedLessons[selectedIdx]?.stage;
+    if (!currentStage || !isLessonStageEnded(currentStage, stageIntroOverrides, mergedLessons)) return;
+    const targetStage = getCurrentActiveStage(stageIntroOverrides, mergedLessons);
+    const nextIdx = mergedLessons.findIndex((l) => l.stage === targetStage);
+    if (nextIdx >= 0 && nextIdx !== selectedIdx) {
+      setSelectedIdx(nextIdx);
+      const nextLesson = mergedLessons[nextIdx];
+      if (nextLesson) setActiveLessonId(nextLesson.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStaffView, stageIntroOverrides, mergedLessons]);
+
   const stageSummaries = useMemo(() => {
-    const frontierStage = CURRICULUM_LESSONS[frontierIdx]?.stage ?? 1;
+    const frontierStage = mergedLessons[frontierIdx]?.stage ?? 1;
     const byStage = new Map<number, LessonTemplate[]>();
-    for (const lesson of CURRICULUM_LESSONS) {
+    for (const lesson of mergedLessons) {
       const list = byStage.get(lesson.stage);
       if (list) list.push(lesson);
       else byStage.set(lesson.stage, [lesson]);
@@ -334,7 +480,16 @@ export function RoadmapPage() {
         let earliestUnlock: string | null = null;
         let earliestUnlockDisplay: string | null = null;
         for (const lesson of lessons) {
-          const prog = getCurriculumLessonProgress(lesson, answers, completedVideoIds, undefined, viewer);
+          const prog = getCurriculumLessonProgress(
+            lesson,
+            answers,
+            completedVideoIds,
+            undefined,
+            viewer,
+            overrides,
+            mergedLessons,
+            videoAnswers,
+            stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
           if (prog.completed) doneCount += 1;
           if (prog.unlocked) unlockedCount += 1;
           if (lesson.unlockDate && (!earliestUnlock || lesson.unlockDate < earliestUnlock)) {
@@ -366,11 +521,11 @@ export function RoadmapPage() {
           earliestUnlockDisplay,
         };
       });
-  }, [answers, completedVideoIds, viewer, overrides, frontierIdx]);
+  }, [answers, completedVideoIds, videoAnswers, viewer, overrides, mergedLessons, frontierIdx, stageIntroOverrides]);
 
   // Show rounded-square ↑ / ↓ button when frontier lesson/mascot scrolls off-screen
   useEffect(() => {
-    const frontierLesson = CURRICULUM_LESSONS[frontierIdx];
+    const frontierLesson = mergedLessons[frontierIdx];
     const el = frontierLesson ? nodeRefs.current[frontierLesson.id] : null;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -387,21 +542,24 @@ export function RoadmapPage() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [frontierIdx, items]);
+  }, [frontierIdx, items, mergedLessons]);
 
-  // Automatically update sticky Stage Banner as the user scrolls through the 26 stages
+  // Automatically update sticky Stage Banner as each Stage Intro Card reaches the banner
   useEffect(() => {
     let rafId: number | null = null;
+    const stages = Array.from(new Set(mergedLessons.map((l) => l.stage))).sort((a, b) => a - b);
     const updateVisibleStage = () => {
       rafId = null;
       const anchorY = 160;
-      let currentStage = CURRICULUM_LESSONS[0]?.stage ?? 1;
-      for (const lesson of CURRICULUM_LESSONS) {
-        const el = nodeRefs.current[lesson.id];
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
+      let currentStage = stages[0] ?? 1;
+      for (const stage of stages) {
+        const cardEl = stageIntroRefs.current[stage];
+        const fallbackLesson = mergedLessons.find((l) => l.stage === stage);
+        const targetEl = cardEl ?? (fallbackLesson ? nodeRefs.current[fallbackLesson.id] : null);
+        if (!targetEl) continue;
+        const rect = targetEl.getBoundingClientRect();
         if (rect.top <= anchorY) {
-          currentStage = lesson.stage;
+          currentStage = stage;
         } else {
           break;
         }
@@ -418,11 +576,11 @@ export function RoadmapPage() {
       window.removeEventListener('scroll', onScroll);
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [items]);
+  }, [items, mergedLessons]);
 
   useEffect(() => {
     if (initialIdx > 0) {
-      const targetKey = CURRICULUM_LESSONS[initialIdx]?.id;
+      const targetKey = mergedLessons[initialIdx]?.id;
       if (targetKey) {
         requestAnimationFrame(() => {
           const el = nodeRefs.current[targetKey];
@@ -455,24 +613,25 @@ export function RoadmapPage() {
     const el = nodeRefs.current[key];
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    // Leave breathing room above the first lesson so the stage divider header is clearly visible beneath TopNav + sticky Stage Banner
-    const topOffset = isMobile ? 218 : 226;
+    // Leave generous room above the first lesson so the Stage Intro Card (Option B) is clearly visible beneath TopNav + sticky Stage Banner
+    const topOffset = isMobile ? 286 : 292;
     const targetY = Math.max(0, window.scrollY + rect.top - topOffset);
     window.scrollTo({ top: targetY, behavior: 'smooth' });
   };
 
   const selectLessonNode = (idx: number) => {
-    const lesson = CURRICULUM_LESSONS[idx];
+    const lesson = mergedLessons[idx];
     if (!lesson) return;
     const live = ROADMAP_LESSONS.find((r) => r.id === lesson.id);
-    const canBypass = canBypassLessonLock(lesson, viewer);
+    const canEdit = viewer.role === 'admin' || isAssignedModLesson(lesson, viewer);
     const alreadyHere = idx === selectedIdx && popoverOpen;
 
-    if (alreadyHere && !live && canBypass) {
+    if (alreadyHere && !live && canEdit) {
       navigate(`/admin?view=editor&lesson=${lesson.id}`);
       return;
     }
 
+    setSelectedRewindKey(null);
     setSelectedIdx(idx);
     setPopoverOpen((prev) => (idx === selectedIdx ? !prev : true));
     if (live) {
@@ -481,116 +640,142 @@ export function RoadmapPage() {
   };
 
   const openStudy = (lesson: LessonTemplate) => {
-    const live = ROADMAP_LESSONS.find((r) => r.id === lesson.id);
-    if (!live) {
+    const merged = mergedLessons.find((m) => m.id === lesson.id) ?? lesson;
+    const live = ROADMAP_LESSONS.find((r) => r.id === merged.id);
+    if (live) {
+      const prog = getLessonProgress(live, answers, completedVideoIds, viewer, overrides, videoAnswers);
+      if (!prog.unlocked) {
+        triggerJump();
+        return;
+      }
+      setActiveLessonId(live.id);
+      setActiveChapterId(live.chapterId);
+      setActiveVideoId(live.videoId);
+      navigate(`/study?lesson=${live.id}&chapter=${live.chapterId}`);
+      return;
+    }
+    const cProg = getCurriculumLessonProgress(
+      merged,
+      answers,
+      completedVideoIds,
+      undefined,
+      viewer,
+      overrides,
+      mergedLessons,
+      videoAnswers,
+      stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
+    if (!cProg.unlocked) {
       triggerJump();
       return;
     }
-    const prog = getLessonProgress(live, answers, completedVideoIds, viewer);
-    if (!prog.unlocked) {
-      triggerJump();
-      return;
-    }
-    setActiveLessonId(live.id);
-    setActiveChapterId(live.chapterId);
-    setActiveVideoId(live.videoId);
-    navigate(`/study?chapter=${live.chapterId}`);
+    setActiveLessonId(merged.id);
+    if (merged.chapterId) setActiveChapterId(merged.chapterId);
+    setActiveVideoId(merged.videoId);
+    const qs = new URLSearchParams({ lesson: merged.id });
+    if (merged.chapterId) qs.set('chapter', merged.chapterId);
+    navigate(`/study?${qs.toString()}`);
   };
 
   const openVideo = (lesson: LessonTemplate) => {
-    const live = ROADMAP_LESSONS.find((r) => r.id === lesson.id);
-    if (!live) {
-      triggerJump();
+    const merged = mergedLessons.find((m) => m.id === lesson.id) ?? lesson;
+    const live = ROADMAP_LESSONS.find((r) => r.id === merged.id);
+    if (live) {
+      const prog = getLessonProgress(live, answers, completedVideoIds, viewer, overrides, videoAnswers);
+      if (!prog.videoUnlocked) {
+        openStudy(merged);
+        return;
+      }
+      setActiveLessonId(live.id);
+      setActiveChapterId(live.chapterId);
+      setActiveVideoId(live.videoId);
+      navigate(`/video?lesson=${live.id}&id=${live.videoId}`);
       return;
     }
-    const prog = getLessonProgress(live, answers, completedVideoIds, viewer);
-    if (!prog.videoUnlocked) {
-      openStudy(lesson);
+    const cProg = getCurriculumLessonProgress(
+      merged,
+      answers,
+      completedVideoIds,
+      undefined,
+      viewer,
+      overrides,
+      mergedLessons,
+      videoAnswers,
+      stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
+    const cVideoUnlocked =
+      canBypassLessonLock(merged, viewer) ||
+      (cProg.unlocked && cProg.studyTotal > 0 && cProg.studyDone === cProg.studyTotal);
+    if (!cVideoUnlocked) {
+      openStudy(merged);
       return;
     }
-    setActiveLessonId(live.id);
-    setActiveChapterId(live.chapterId);
-    setActiveVideoId(live.videoId);
-    navigate(`/video?id=${live.videoId}`);
+    setActiveLessonId(merged.id);
+    if (merged.chapterId) setActiveChapterId(merged.chapterId);
+    setActiveVideoId(merged.videoId);
+    navigate(`/video?lesson=${merged.id}&id=${merged.videoId}`);
   };
 
-  const completedCount = countCompletedLessons(answers, completedVideoIds);
-  const progressPct = Math.round((completedCount / CURRICULUM_TOTAL_LESSONS) * 100);
-  const selectedLesson = CURRICULUM_LESSONS[selectedIdx] ?? CURRICULUM_LESSONS[0];
-  const selectedLive = ROADMAP_LESSONS.find((r) => r.id === selectedLesson.id);
-  const selectedProg = selectedLive
-    ? getLessonProgress(selectedLive, answers, completedVideoIds, viewer)
-    : null;
+  const completedCount = countCompletedLessons(
+    answers,
+    completedVideoIds,
+    overrides,
+    videoAnswers,
+    mergedLessons,
+  );
+  const totalLessons = mergedLessons.length || 1;
+  const progressPct = Math.round((completedCount / totalLessons) * 100);
+  const selectedLesson = mergedLessons[selectedIdx] ?? mergedLessons[0] ?? CURRICULUM_LESSONS[0];
   const selectedCurriculumProg = getCurriculumLessonProgress(
     selectedLesson,
     answers,
     completedVideoIds,
     undefined,
     viewer,
-  );
+    overrides,
+    mergedLessons,
+    videoAnswers,
+    stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
   const selectedBypassLock = canBypassLessonLock(selectedLesson, viewer);
   const selectedIsModOwner = isAssignedModLesson(selectedLesson, viewer);
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+    <div className="min-h-dvh flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
       <TopNav
         rightSlot={
-          <div className="flex items-center gap-1.5">
-            {auth.role === 'admin' && (
-              <button
-                type="button"
-                onClick={auth.toggleAdminPreviewAsLearner}
-                title={
-                  auth.adminPreviewAsLearner
-                    ? 'Đang xem như học viên — bấm để bật lại mở khóa toàn bộ (Admin)'
-                    : 'Bật chế độ xem như học viên (áp dụng khóa bài & ngày mở)'
-                }
-                aria-label={
-                  auth.adminPreviewAsLearner
-                    ? 'Tắt chế độ xem như học viên'
-                    : 'Bật chế độ xem như học viên'
-                }
-                className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors whitespace-nowrap"
-                style={{
-                  backgroundColor: auth.adminPreviewAsLearner
-                    ? 'var(--accent-soft)'
-                    : 'var(--bg-panel)',
-                  borderColor: auth.adminPreviewAsLearner
-                    ? 'var(--accent)'
-                    : 'var(--border-subtle)',
-                  color: auth.adminPreviewAsLearner ? 'var(--accent)' : 'var(--text-muted)',
-                }}
-              >
-                {auth.adminPreviewAsLearner ? <EyeOff size={12} /> : <Eye size={12} />}
-                <span className="hidden sm:inline">
-                  {auth.adminPreviewAsLearner ? 'Xem như học viên' : 'Admin mở hết'}
-                </span>
-              </button>
-            )}
-            <span
-              className="hidden sm:inline-flex font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap"
-              style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-panel)' }}
-            >
-              {completedCount} / {CURRICULUM_TOTAL_LESSONS} bài
-            </span>
-          </div>
+          <span
+            className="hidden sm:inline-flex font-mono-ref text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap"
+            style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-panel)' }}
+          >
+            {completedCount} / {mergedLessons.length} bài
+          </span>
         }
       />
 
       <main
-        onClick={() => setPopoverOpen(false)}
-        className="flex-1 w-full max-w-4xl mx-auto px-2 sm:px-6 pt-2 pb-28 md:pb-24"
+        onClick={() => {
+          setPopoverOpen(false);
+          setSelectedRewindKey(null);
+        }}
+        className="flex-1 w-full max-w-4xl mx-auto px-2 sm:px-6 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-24"
       >
         {/* Sticky Duolingo-inspired Stage Banner in BibleAwake warm bronze palette */}
         {(() => {
-          const stageLessons = CURRICULUM_LESSONS.filter((l) => l.stage === visibleStage);
+          const stageLessons = mergedLessons.filter((l) => l.stage === visibleStage);
           const stageTopics = Array.from(new Set(stageLessons.map((l) => l.topic))).join(' · ');
           const stageDone = stageLessons.filter((l) =>
-            getCurriculumLessonProgress(l, answers, completedVideoIds, undefined, viewer).completed,
+            getCurriculumLessonProgress(
+              l,
+              answers,
+              completedVideoIds,
+              undefined,
+              viewer,
+              overrides,
+              mergedLessons,
+              videoAnswers,
+              stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds).completed,
           ).length;
           return (
             <div
-              className="sticky top-12 z-20 mx-auto max-w-[390px] sm:max-w-[460px] pt-2 pb-2"
+              className="sticky top-12 z-[25] mx-auto max-w-[390px] sm:max-w-[460px] pt-2 pb-2"
               style={{ backgroundColor: 'var(--bg-canvas)' }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -610,8 +795,13 @@ export function RoadmapPage() {
                   title="Xem tất cả các chặng"
                   className="min-w-0 flex-1 text-left cursor-pointer group focus:outline-none"
                 >
-                  <p className="font-mono-ref text-[11px] font-bold tracking-[0.14em] uppercase opacity-90 inline-flex items-center gap-1">
-                    Chặng {visibleStage} · {stageDone}/{stageLessons.length} bài
+                  <p className="font-mono-ref text-[11px] font-bold tracking-[0.14em] uppercase opacity-90 inline-flex items-center gap-1.5 flex-wrap">
+                    <span>Chặng {visibleStage} · {stageDone}/{stageLessons.length} bài</span>
+                    {isLessonStageEnded(visibleStage, stageIntroOverrides, mergedLessons) && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-black/25 text-[9.5px] font-semibold tracking-normal normal-case">
+                        Đã kết thúc
+                      </span>
+                    )}
                     <ChevronDown
                       size={13}
                       strokeWidth={2.5}
@@ -670,15 +860,29 @@ export function RoadmapPage() {
                 strokeDasharray="2 9"
               />
 
-              {items.map((item, itemIdx) => {
+              {items.map((item) => {
                 const rwSize = isMobile ? 54 : 50;
                 const rwHalf = rwSize / 2;
 
                 if (item.kind === 'rewind') {
-                  const isStageOne = item.checkpoint.stage === 1;
-                  const isUnlocked =
-                    viewer.role === 'admin' || (isStageOne && completedCount >= 3);
-                  const isDone = isStageOne && rewindCompleted;
+                  const stageLessons = mergedLessons.filter((l) => l.stage === item.checkpoint.stage);
+                  const allStageDone =
+                    stageLessons.length > 0 &&
+                    stageLessons.every(
+                      (l) =>
+                        getCurriculumLessonProgress(
+                          l,
+                          answers,
+                          completedVideoIds,
+                          undefined,
+                          viewer,
+                          overrides,
+                          mergedLessons,
+                          videoAnswers,
+                          stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds).completed,
+                    );
+                  const isUnlocked = isStaffView || allStageDone;
+                  const isDone = completedRewindStages.includes(item.checkpoint.stage);
 
                   return (
                     <g
@@ -686,11 +890,8 @@ export function RoadmapPage() {
                       className={isUnlocked ? 'cursor-pointer' : 'cursor-pointer opacity-80'}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (isStageOne && isUnlocked) {
-                          navigate('/rewind');
-                        } else {
-                          triggerJump();
-                        }
+                        setPopoverOpen(false);
+                        setSelectedRewindKey((prev) => (prev === item.key ? null : item.key));
                       }}
                     >
                       {/* 3D diamond lip shadow */}
@@ -751,9 +952,16 @@ export function RoadmapPage() {
                 }
 
                 const { lesson, lessonIdx } = item;
-                const prevItem = itemIdx > 0 ? items[itemIdx - 1] : null;
-                const isNewStage = prevItem?.kind === 'rewind' && lesson.stage > 1;
-                const prog = getCurriculumLessonProgress(lesson, answers, completedVideoIds, undefined, viewer);
+                const prog = getCurriculumLessonProgress(
+                  lesson,
+                  answers,
+                  completedVideoIds,
+                  undefined,
+                  viewer,
+                  overrides,
+                  mergedLessons,
+                  videoAnswers,
+                  stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
                 const canBypass = canBypassLessonLock(lesson, viewer);
                 const isReady = lesson.status === 'ready';
                 const isDone = prog.completed;
@@ -795,28 +1003,6 @@ export function RoadmapPage() {
 
                 return (
                   <g key={item.key}>
-                    {/* Horizontal Stage Divider (just like Duolingo demo) */}
-                    {isNewStage && (
-                      <foreignObject
-                        x={16}
-                        y={item.y - layout.stepY * 0.62}
-                        width={layout.svgWidth - 32}
-                        height="26"
-                        style={{ pointerEvents: 'none' }}
-                      >
-                        <div className="w-full h-full flex items-center gap-3">
-                          <div className="h-[1px] flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
-                          <span
-                            className="font-mono-ref text-[10.5px] font-bold tracking-[0.14em] uppercase whitespace-nowrap"
-                            style={{ color: 'var(--text-subtle)' }}
-                          >
-                            Chặng {lesson.stage} · {lesson.topic}
-                          </span>
-                          <div className="h-[1px] flex-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
-                        </div>
-                      </foreignObject>
-                    )}
-
                     <g
                       ref={(el) => {
                         nodeRefs.current[item.key] = el;
@@ -829,8 +1015,10 @@ export function RoadmapPage() {
                       onDoubleClick={() => {
                         if (isReady) {
                           openStudy(lesson);
-                        } else if (canBypass) {
+                        } else if (viewer.role === 'admin' || isAssignedModLesson(lesson, viewer)) {
                           navigate(`/admin?view=editor&lesson=${lesson.id}`);
+                        } else if (canBypass) {
+                          openStudy(lesson);
                         }
                       }}
                     >
@@ -851,8 +1039,8 @@ export function RoadmapPage() {
                           );
                           ratio = (Number(hasPassage) + Number(hasVideo) + Number(hasQuestions)) / 3;
                         } else {
-                          const totalSteps = Math.max(1, prog.studyTotal + 1);
-                          const doneSteps = prog.studyDone + (prog.videoDone ? 1 : 0);
+                          const totalSteps = Math.max(1, prog.studyTotal + 1 + prog.videoQTotal);
+                          const doneSteps = prog.studyDone + (prog.videoWatched ? 1 : 0) + prog.videoQDone;
                           ratio = Math.min(1, Math.max(0, doneSteps / totalSteps));
                         }
                         const ringR = rx + 9;
@@ -975,10 +1163,95 @@ export function RoadmapPage() {
               })}
             </svg>
 
+            {/* Stage Intro Cards rendered as HTML overlays (fixes iOS WebKit foreignObject 1:1 scaling overflow) */}
+            {items.map((item, itemIdx) => {
+              if (item.kind !== 'lesson') return null;
+              const prevItem = itemIdx > 0 ? items[itemIdx - 1] : null;
+              const isNewStage =
+                item.lessonIdx === 0 ||
+                prevItem?.kind === 'rewind' ||
+                (prevItem?.kind === 'lesson' && prevItem.lesson.stage !== item.lesson.stage);
+              if (!isNewStage) return null;
+              const intro = getStageIntro(item.lesson.stage, stageIntroOverrides, mergedLessons);
+              const hasContent = Boolean(intro.title || intro.summary || intro.verse);
+              if (!hasContent && viewer.role !== 'admin') return null;
+              const cardH = hasContent ? (intro.verse ? 124 : 88) : 50;
+              const cardY = item.y - layout.activeRadius - cardH - 30;
+              return (
+                <div
+                  key={`intro-${item.lesson.stage}`}
+                  ref={(el) => {
+                    stageIntroRefs.current[item.lesson.stage] = el;
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className={`absolute left-1/2 -translate-x-1/2 w-[min(410px,calc(100%-24px))] rounded-2xl px-4 py-3 z-10 ${hasContent ? 'border' : 'border border-dashed'}`}
+                  style={{
+                    top: `${(cardY / svgHeight) * 100}%`,
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-subtle)',
+                    boxShadow: hasContent ? '0 3px 0 var(--border-subtle)' : 'none',
+                  }}
+                >
+                  {viewer.role === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingStageIntro(item.lesson.stage);
+                      }}
+                      title={`Chỉnh sửa Card mở đầu Chặng ${item.lesson.stage}`}
+                      aria-label={`Chỉnh sửa Card mở đầu Chặng ${item.lesson.stage}`}
+                      className="absolute -top-2.5 -right-2 w-8 h-8 rounded-full flex items-center justify-center border cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+                      style={{
+                        backgroundColor: 'var(--bg-card)',
+                        borderColor: 'var(--accent)',
+                        color: 'var(--accent)',
+                        boxShadow: '0 2px 6px rgba(31,30,26,0.14)',
+                      }}
+                    >
+                      <Pencil size={13} strokeWidth={2.4} />
+                    </button>
+                  )}
+                  {hasContent ? (
+                    <>
+                      {intro.title && (
+                        <p
+                          className="font-mono-ref text-[10px] font-bold tracking-[0.14em] uppercase truncate"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {intro.title}
+                        </p>
+                      )}
+                      {intro.summary && (
+                        <p
+                          className={`${intro.title ? 'mt-1.5' : ''} text-[12px] leading-relaxed line-clamp-2`}
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {intro.summary}
+                        </p>
+                      )}
+                      {intro.verse && (
+                        <p
+                          className={`${intro.title || intro.summary ? 'mt-1' : ''} font-serif-bible text-[11px] italic leading-snug line-clamp-2`}
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {intro.verse}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-[11.5px] italic text-center" style={{ color: 'var(--text-subtle)' }}>
+                      Chặng {item.lesson.stage} · bấm bút chì để thêm lời mở đầu
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+
             {/* Calmly anchored Bé Lữ Khách standing inside the hollow belly of the S-curve (Duolingo-style) */}
             {(() => {
-              const frontierLesson = CURRICULUM_LESSONS[frontierIdx] ?? CURRICULUM_LESSONS[0];
-              const stageIndices = CURRICULUM_LESSONS.map((l, idx) =>
+              const frontierLesson = mergedLessons[frontierIdx] ?? mergedLessons[0];
+              const stageIndices = mergedLessons.map((l, idx) =>
                 l.stage === frontierLesson.stage ? idx : -1,
               ).filter((idx) => idx >= 0);
               const midStageIdx = stageIndices[Math.floor(stageIndices.length / 2)] ?? frontierIdx;
@@ -1019,7 +1292,10 @@ export function RoadmapPage() {
                 completedVideoIds,
                 undefined,
                 viewer,
-              );
+                overrides,
+                mergedLessons,
+                videoAnswers,
+                stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds);
               const isLocked =
                 !canBypassLessonLock(activeNode.lesson, viewer) &&
                 (activeNode.lesson.status !== 'ready' || !activeProg.unlocked);
@@ -1027,7 +1303,7 @@ export function RoadmapPage() {
               const isDone = activeProg.completed;
               return (
                 <div
-                  className="absolute -translate-x-1/2 z-20 pointer-events-none px-3 py-1 rounded-xl text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap border"
+                  className="absolute -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-xl text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap border"
                   style={{
                     left: `${(activeNode.x / layout.svgWidth) * 100}%`,
                     top: `${((activeNode.y - layout.activeRadius - 36) / svgHeight) * 100}%`,
@@ -1057,29 +1333,59 @@ export function RoadmapPage() {
               if (!activeNode || activeNode.kind !== 'lesson') return null;
               const radius = layout.activeRadius;
               const isDone = selectedCurriculumProg.completed;
-              const isUnlocked = Boolean(selectedProg && selectedProg.unlocked);
-              const popBg = !isUnlocked
+              const isUnlocked = selectedCurriculumProg.unlocked;
+              const isVideoUnlocked =
+                selectedBypassLock ||
+                (isUnlocked &&
+                  selectedCurriculumProg.studyTotal > 0 &&
+                  selectedCurriculumProg.studyDone === selectedCurriculumProg.studyTotal);
+              const useAccentPopover = !isStaffView && isUnlocked;
+              const popBg = !useAccentPopover
                 ? 'var(--bg-card)'
                 : isDone
                   ? 'var(--sage)'
                   : 'var(--accent)';
-              const popLip = !isUnlocked
+              const popLip = !useAccentPopover
                 ? 'var(--border-subtle)'
                 : isDone
                   ? 'rgba(54,74,56,0.95)'
                   : 'var(--accent-lip)';
-              const popFg = !isUnlocked ? 'var(--text-primary)' : '#FAF9F6';
+              const popFg = !useAccentPopover ? 'var(--text-primary)' : '#FAF9F6';
               const pointerPct = Math.max(12, Math.min(88, (activeNode.x / layout.svgWidth) * 100));
+              const popoverStudyQs = selectedLesson.chapterId
+                ? getEffectiveStudyQuestions(selectedLesson.chapterId, selectedLesson.id, overrides)
+                : [];
+              const popoverVideoQs = getEffectiveVideoQuestions(
+                selectedLesson.videoId,
+                selectedLesson.id,
+                overrides,
+              );
+              const hasChapterHighlights = Boolean(
+                selectedLesson.chapterId &&
+                  Object.keys(highlights).some(
+                    (k) => highlights[k] && k.startsWith(`${selectedLesson.chapterId}:`),
+                  ),
+              );
+              const hasAnyProgress =
+                selectedCurriculumProg.studyDone > 0 ||
+                selectedCurriculumProg.videoDone ||
+                Boolean(
+                  selectedLesson.chapterId &&
+                    submittedStudyChapterIds.includes(selectedLesson.chapterId),
+                ) ||
+                submittedVideoIds.includes(selectedLesson.videoId) ||
+                popoverVideoQs.some((q) => Boolean(videoAnswers[q.id])) ||
+                hasChapterHighlights;
 
               return (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="roadmap-popover-in absolute z-30 left-1/2 -translate-x-1/2 w-[min(320px,calc(100%-16px))] rounded-2xl p-4"
+                  className="roadmap-popover-in absolute z-[45] left-1/2 -translate-x-1/2 w-[min(320px,calc(100%-16px))] rounded-2xl p-4"
                   style={{
                     top: `${((activeNode.y + radius + 16) / svgHeight) * 100}%`,
                     backgroundColor: popBg,
                     color: popFg,
-                    border: !isUnlocked ? '2px solid var(--border-subtle)' : 'none',
+                    border: !useAccentPopover ? '2px solid var(--border-subtle)' : 'none',
                     boxShadow: `0 5px 0 ${popLip}, 0 16px 34px rgba(0,0,0,0.2)`,
                   }}
                 >
@@ -1090,16 +1396,23 @@ export function RoadmapPage() {
                     style={{
                       left: `${pointerPct}%`,
                       backgroundColor: popBg,
-                      borderTop: !isUnlocked ? '2px solid var(--border-subtle)' : 'none',
-                      borderLeft: !isUnlocked ? '2px solid var(--border-subtle)' : 'none',
+                      borderTop: !useAccentPopover ? '2px solid var(--border-subtle)' : 'none',
+                      borderLeft: !useAccentPopover ? '2px solid var(--border-subtle)' : 'none',
                     }}
                   />
 
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-mono-ref text-[10.5px] font-semibold uppercase tracking-[0.14em] opacity-85">
-                      Bài {selectedLesson.index} · {selectedLesson.book}: {selectedLesson.principleCode}
+                      Bài {selectedLesson.index} ·{' '}
+                      {selectedLesson.passageRef
+                        ? selectedLesson.principleCode?.trim()
+                          ? `${selectedLesson.passageRef} (${selectedLesson.principleCode.trim()})`
+                          : selectedLesson.passageRef
+                        : selectedLesson.principleCode?.trim()
+                          ? `${selectedLesson.book} · ${selectedLesson.principleCode.trim()}`
+                          : selectedLesson.book}
                     </p>
-                    {isDone && (
+                    {!isStaffView && isDone && (
                       <span
                         className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
                         style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
@@ -1107,6 +1420,42 @@ export function RoadmapPage() {
                         <Check size={10} strokeWidth={2.6} />
                         Xong
                       </span>
+                    )}
+                    {auth.isStaff && hasAnyProgress && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (
+                            !window.confirm(
+                              `Khôi phục toàn bộ tiến độ Bài ${selectedLesson.index} để làm lại từ đầu? (Sẽ xóa câu trả lời Quan sát, trạng thái xem/trả lời Video và highlight của bài này)`,
+                            )
+                          ) {
+                            return;
+                          }
+                          resetLessonProgress({
+                            chapterId: selectedLesson.chapterId,
+                            videoId: selectedLesson.videoId,
+                            studyQuestionIds: popoverStudyQs.map((q) => q.id),
+                            videoQuestionIds: popoverVideoQs.map((q) => q.id),
+                            clearHighlights: true,
+                          });
+                        }}
+                        title="Khôi phục toàn bộ tiến độ bài này (làm lại từ đầu)"
+                        aria-label="Khôi phục toàn bộ tiến độ bài này"
+                        className="w-7 h-7 rounded-full border inline-flex items-center justify-center shrink-0 cursor-pointer hover:opacity-80 active:scale-95 transition"
+                        style={{
+                          backgroundColor: useAccentPopover
+                            ? 'rgba(255,255,255,0.18)'
+                            : 'var(--bg-panel)',
+                          borderColor: useAccentPopover
+                            ? 'rgba(255,255,255,0.28)'
+                            : 'var(--border-subtle)',
+                          color: useAccentPopover ? '#FAF9F6' : 'var(--text-muted)',
+                        }}
+                      >
+                        <RotateCcw size={13} strokeWidth={2.1} />
+                      </button>
                     )}
                   </div>
 
@@ -1127,7 +1476,54 @@ export function RoadmapPage() {
                     </p>
                   )}
 
-                  {isUnlocked && selectedProg ? (
+                  {isStaffView || selectedBypassLock ? (
+                    <div className="mt-3 flex flex-col gap-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openStudy(selectedLesson)}
+                          className="inline-flex items-center justify-center gap-1 text-[12px] font-semibold px-2.5 py-2 rounded-xl border cursor-pointer hover:opacity-85"
+                          style={{
+                            backgroundColor: 'var(--bg-panel)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <BookOpen size={12} />
+                          Xem thử bài
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openVideo(selectedLesson)}
+                          className="inline-flex items-center justify-center gap-1 text-[12px] font-semibold px-2.5 py-2 rounded-xl border cursor-pointer hover:opacity-85"
+                          style={{
+                            backgroundColor: 'var(--bg-panel)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <Play size={12} />
+                          Xem thử video
+                        </button>
+                      </div>
+                      {(selectedIsModOwner || viewer.role === 'admin') && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin?view=editor&lesson=${selectedLesson.id}`)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold px-3 py-2 rounded-xl border cursor-pointer hover:opacity-85"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            borderColor: 'var(--accent)',
+                            color: 'var(--accent)',
+                          }}
+                        >
+                          <Sparkles size={13} />
+                          Biên soạn bài này
+                          <ArrowRight size={13} />
+                        </button>
+                      )}
+                    </div>
+                  ) : isUnlocked ? (
                     <>
                       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium">
                         <button
@@ -1137,25 +1533,59 @@ export function RoadmapPage() {
                           style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}
                         >
                           <BookOpen size={12} />
-                          Đọc KT {selectedProg.studyDone}/{selectedProg.studyTotal}
+                          Đọc KT {selectedCurriculumProg.studyDone}/{selectedCurriculumProg.studyTotal}
                         </button>
                         <button
                           type="button"
                           onClick={() => openVideo(selectedLesson)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full cursor-pointer ${
-                            selectedProg.videoUnlocked ? 'hover:opacity-85' : 'opacity-65'
+                            isVideoUnlocked ? 'hover:opacity-85' : 'opacity-65'
                           }`}
                           style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}
                         >
-                          {selectedProg.videoUnlocked ? <Play size={12} /> : <Lock size={11} />}
-                          Video: {selectedProg.videoDone ? 'Xong' : selectedProg.videoUnlocked ? 'Mở' : 'Khóa'}
+                          {isVideoUnlocked ? <Play size={12} /> : <Lock size={11} />}
+                          Video:{' '}
+                          {selectedCurriculumProg.videoDone
+                            ? 'Xong'
+                            : selectedCurriculumProg.videoWatched && selectedCurriculumProg.videoQTotal > 0
+                              ? `${selectedCurriculumProg.videoQDone}/${selectedCurriculumProg.videoQTotal} thẻ`
+                              : selectedCurriculumProg.videoWatched
+                                ? 'Đã xem'
+                                : isVideoUnlocked
+                                  ? 'Mở'
+                                  : 'Khóa'}
                         </button>
                       </div>
+
+                      {(() => {
+                        const selectedStageWindow = getStageWindow(
+                          selectedLesson.stage,
+                          stageIntroOverrides,
+                          mergedLessons,
+                        );
+                        const stageEndLabel = !selectedStageWindow.isEnded
+                          ? formatStageEndCountdown(selectedStageWindow.endDate)
+                          : null;
+                        if (!stageEndLabel) return null;
+                        return (
+                          <div
+                            className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full"
+                            style={{
+                              backgroundColor: 'rgba(255,255,255,0.14)',
+                              color: 'rgba(250,249,246,0.92)',
+                            }}
+                          >
+                            <Clock size={11} />
+                            {stageEndLabel}
+                          </div>
+                        );
+                      })()}
 
                       <button
                         type="button"
                         onClick={() =>
-                          selectedProg.studyDone < selectedProg.studyTotal
+                          selectedCurriculumProg.studyTotal === 0 ||
+                          selectedCurriculumProg.studyDone < selectedCurriculumProg.studyTotal
                             ? openStudy(selectedLesson)
                             : openVideo(selectedLesson)
                         }
@@ -1166,131 +1596,258 @@ export function RoadmapPage() {
                           boxShadow: '0 3px 0 rgba(0,0,0,0.12)',
                         }}
                       >
-                        {selectedProg.studyDone < selectedProg.studyTotal
-                          ? 'Bắt đầu đọc & câu hỏi'
-                          : selectedProg.videoDone
-                            ? 'Xem lại bài học'
-                            : 'Tiếp tục xem video'}
+                        {selectedCurriculumProg.studyTotal === 0
+                          ? 'Xem bài học'
+                          : selectedCurriculumProg.studyDone < selectedCurriculumProg.studyTotal
+                            ? 'Bắt đầu học'
+                            : selectedCurriculumProg.videoDone
+                              ? 'Xem lại bài học'
+                              : 'Tiếp tục xem video'}
                         <ArrowRight size={14} strokeWidth={2.3} />
                       </button>
+                    </>
+                  ) : (
+                    <p
+                      className="mt-2 text-[12px] flex items-center gap-1.5"
+                      style={{ color: 'var(--text-muted)' }}
+                      title={`Mở khóa ngày ${selectedLesson.unlockDateDisplay}`}
+                      aria-label={`Mở khóa ngày ${selectedLesson.unlockDateDisplay}`}
+                    >
+                      <Lock size={13} aria-hidden="true" style={{ color: 'var(--text-subtle)' }} />
+                      <span>{selectedCurriculumProg.label}</span>
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+            {/* Anchored Speech-Bubble Popover for Rewind Checkpoint diamond */}
+            {selectedRewindKey && (() => {
+              const rwItem = items.find((it) => it.kind === 'rewind' && it.key === selectedRewindKey);
+              if (!rwItem || rwItem.kind !== 'rewind') return null;
+              const cp = rwItem.checkpoint;
+              const rwOv = rewindOverrides[cp.stage];
+              const stageLessons = mergedLessons.filter((l) => l.stage === cp.stage);
+              const allStageDone =
+                stageLessons.length > 0 &&
+                stageLessons.every(
+                  (l) =>
+                    getCurriculumLessonProgress(
+                      l,
+                      answers,
+                      completedVideoIds,
+                      undefined,
+                      viewer,
+                      overrides,
+                      mergedLessons,
+                      videoAnswers,
+                      stageIntroOverrides, submittedStudyChapterIds, submittedVideoIds).completed,
+                );
+              const isUnlocked = isStaffView || allStageDone;
+              const isDone = completedRewindStages.includes(cp.stage);
+              const popBg = !isUnlocked
+                ? 'var(--bg-card)'
+                : isDone
+                  ? 'var(--sage)'
+                  : 'var(--accent)';
+              const popLip = !isUnlocked
+                ? 'var(--border-subtle)'
+                : isDone
+                  ? 'rgba(54,74,56,0.95)'
+                  : 'var(--accent-lip)';
+              const popFg = !isUnlocked ? 'var(--text-primary)' : '#FAF9F6';
+              const pointerPct = Math.max(12, Math.min(88, (rwItem.x / layout.svgWidth) * 100));
+              const rwSize = isMobile ? 54 : 50;
 
-                      {selectedIsModOwner && (
+              return (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="roadmap-popover-in absolute z-[45] left-1/2 -translate-x-1/2 w-[min(320px,calc(100%-16px))] rounded-2xl p-4"
+                  style={{
+                    top: `${((rwItem.y + rwSize * 0.72 + 12) / svgHeight) * 100}%`,
+                    backgroundColor: popBg,
+                    color: popFg,
+                    border: !isUnlocked ? '2px solid var(--border-subtle)' : 'none',
+                    boxShadow: `0 5px 0 ${popLip}, 0 16px 34px rgba(0,0,0,0.2)`,
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-[7px] -translate-x-1/2 rotate-45 w-3.5 h-3.5"
+                    style={{
+                      left: `${pointerPct}%`,
+                      backgroundColor: popBg,
+                      borderTop: !isUnlocked ? '2px solid var(--border-subtle)' : 'none',
+                      borderLeft: !isUnlocked ? '2px solid var(--border-subtle)' : 'none',
+                    }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-ref text-[10.5px] font-semibold uppercase tracking-[0.14em] opacity-85">
+                      Nhìn lại · Chặng {cp.stage}
+                    </p>
+                    {isDone && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
+                      >
+                        <Check size={10} strokeWidth={2.6} />
+                        Xong
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-serif-bible text-[18px] font-semibold leading-snug mt-0.5">
+                    {rwOv?.title || cp.title}
+                  </h2>
+                  {rwOv?.subtitle && (
+                    <p className="mt-1 text-[12px] opacity-85 leading-snug">{rwOv.subtitle}</p>
+                  )}
+
+                  {isUnlocked ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/rewind?stage=${cp.stage}`)}
+                        className="mt-3 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-bold text-[12.5px] tracking-[0.06em] uppercase cursor-pointer active:translate-y-0.5 transition-transform"
+                        style={{
+                          backgroundColor: '#FAF9F6',
+                          color: isDone ? 'var(--sage)' : 'var(--accent)',
+                          boxShadow: '0 3px 0 rgba(0,0,0,0.12)',
+                        }}
+                      >
+                        {isStaffView
+                          ? 'Xem thử Nhìn lại'
+                          : isDone
+                            ? 'Xem lại Chặng'
+                            : 'Mở Nhìn lại'}
+                        <ArrowRight size={14} strokeWidth={2.3} />
+                      </button>
+                      {viewer.role === 'admin' && (
                         <button
                           type="button"
-                          onClick={() => navigate(`/admin?view=editor&lesson=${selectedLesson.id}`)}
-                          className="mt-2 w-full inline-flex items-center justify-center gap-1 text-[11.5px] font-medium py-1 opacity-90 hover:opacity-100 cursor-pointer underline underline-offset-2"
+                          onClick={() => navigate(`/admin?view=stages&editRewind=${cp.stage}`)}
+                          className="mt-2 w-full inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold px-3 py-2 rounded-xl border cursor-pointer hover:opacity-90"
+                          style={{
+                            backgroundColor: 'rgba(255,255,255,0.14)',
+                            borderColor: 'rgba(255,255,255,0.3)',
+                            color: '#FAF9F6',
+                          }}
                         >
-                          Biên soạn bài này
+                          <Sparkles size={13} />
+                          Biên soạn Nhìn lại
                           <ArrowRight size={12} />
                         </button>
                       )}
                     </>
-                  ) : selectedBypassLock ? (
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/admin?view=editor&lesson=${selectedLesson.id}`)}
-                      className="mt-3 w-full inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold px-3 py-2 rounded-xl border cursor-pointer hover:opacity-85"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        borderColor: 'var(--accent)',
-                        color: 'var(--accent)',
-                      }}
-                    >
-                      <Sparkles size={13} />
-                      Mở trình biên soạn bài này
-                      <ArrowRight size={13} />
-                    </button>
                   ) : (
-                    <>
-                      <p
-                        className="mt-2 text-[12px] flex items-center gap-1.5"
-                        style={{ color: 'var(--text-muted)' }}
-                        title={`Mở khóa ngày ${selectedLesson.unlockDateDisplay}`}
-                        aria-label={`Mở khóa ngày ${selectedLesson.unlockDateDisplay}`}
-                      >
-                        <Lock size={13} aria-hidden="true" style={{ color: 'var(--text-subtle)' }} />
-                        <span>
-                          {selectedProg
-                            ? selectedProg.label
-                            : formatUnlockCountdown(
-                                selectedLesson.unlockDate,
-                                selectedLesson.unlockDateDisplay,
-                              )}
-                        </span>
-                      </p>
-
-                      {selectedIsModOwner && (
-                        <div className="mt-3 flex flex-col gap-1.5">
-                          {selectedLive && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveLessonId(selectedLive.id);
-                                setActiveChapterId(selectedLive.chapterId);
-                                setActiveVideoId(selectedLive.videoId);
-                                navigate(`/study?chapter=${selectedLive.chapterId}`);
-                              }}
-                              className="w-full inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold px-3 py-2 rounded-xl border cursor-pointer hover:opacity-85"
-                              style={{
-                                backgroundColor: 'var(--bg-panel)',
-                                borderColor: 'var(--border-subtle)',
-                                color: 'var(--text-primary)',
-                              }}
-                            >
-                              Xem thử bài này
-                              <ArrowRight size={12} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/admin?view=editor&lesson=${selectedLesson.id}`)}
-                            className="w-full inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold px-3 py-2 rounded-xl border cursor-pointer hover:opacity-85"
-                            style={{
-                              backgroundColor: 'var(--accent-soft)',
-                              borderColor: 'var(--accent)',
-                              color: 'var(--accent)',
-                            }}
-                          >
-                            <Sparkles size={13} />
-                            Biên soạn bài này
-                            <ArrowRight size={13} />
-                          </button>
-                        </div>
-                      )}
-                    </>
+                    <div className="mt-2.5 flex items-center gap-1.5 text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                      <Lock size={12} />
+                      <span>Hoàn thành {stageLessons.length || 3} bài trong Chặng {cp.stage} để mở khóa</span>
+                    </div>
                   )}
                 </div>
               );
             })()}
           </div>
 
-          {/* Rounded-square ↑ / ↓ quick-return button (Duolingo-style) when frontier node scrolls off-screen */}
-          {activeNodeOffscreen && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                scrollNearNode(CURRICULUM_LESSONS[frontierIdx]?.id ?? selectedLesson.id);
-              }}
-              aria-label="Về lại bài đang học"
-              title="Về lại bài đang học"
-              className="fixed right-4 bottom-[76px] md:right-8 md:bottom-8 z-30 w-11 h-11 rounded-2xl flex items-center justify-center border-2 cursor-pointer hover:opacity-90 active:translate-y-0.5 transition-all"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--accent)',
-                boxShadow: '0 3px 0 var(--border-subtle)',
-              }}
-            >
-              {activeNodeDirection === 'up' ? (
-                <ArrowUp size={20} strokeWidth={2.5} />
-              ) : (
-                <ArrowDown size={20} strokeWidth={2.5} />
+          {/* Bottom-right floating 3D dock: Staff Eye preview toggle smoothly pushes up when ↑ / ↓ appears */}
+          {(auth.isStaff || activeNodeOffscreen) && (
+            <div className="fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] md:right-8 md:bottom-8 z-[39] w-11 h-11 pointer-events-none">
+              {auth.isStaff && (
+                <div
+                  className="absolute bottom-0 right-0 pointer-events-auto transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ transform: activeNodeOffscreen ? 'translateY(-54px)' : 'translateY(0)' }}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      auth.toggleAdminPreviewAsLearner();
+                    }}
+                    aria-pressed={auth.adminPreviewAsLearner}
+                    aria-label={
+                      auth.adminPreviewAsLearner
+                        ? 'Đang xem như học viên — bấm để quay lại chế độ mở khóa'
+                        : 'Bật chế độ xem như học viên'
+                    }
+                    title={
+                      auth.adminPreviewAsLearner
+                        ? 'Đang xem như học viên — bấm để quay lại chế độ mở khóa'
+                        : 'Bật chế độ xem như học viên (áp dụng khóa bài & ngày mở)'
+                    }
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center border-2 cursor-pointer hover:opacity-95 active:translate-y-0.5 transition-all"
+                    style={
+                      auth.adminPreviewAsLearner
+                        ? {
+                            backgroundColor: '#D97706',
+                            borderColor: '#9A5204',
+                            color: '#FFFBEB',
+                            boxShadow: '0 3px 0 #9A5204, 0 8px 18px rgba(154,82,4,0.28)',
+                          }
+                        : {
+                            backgroundColor: 'var(--bg-card)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--accent)',
+                            boxShadow: '0 3px 0 var(--border-subtle)',
+                          }
+                    }
+                  >
+                    {auth.adminPreviewAsLearner ? (
+                      <EyeOff size={19} strokeWidth={2.2} />
+                    ) : (
+                      <Eye size={19} strokeWidth={2.2} />
+                    )}
+                  </button>
+                </div>
               )}
-            </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  scrollNearNode(mergedLessons[frontierIdx]?.id ?? selectedLesson.id);
+                }}
+                aria-label="Về lại bài đang học"
+                aria-hidden={!activeNodeOffscreen}
+                tabIndex={activeNodeOffscreen ? 0 : -1}
+                title="Về lại bài đang học"
+                className={`absolute bottom-0 right-0 w-11 h-11 rounded-2xl flex items-center justify-center border-2 cursor-pointer hover:opacity-90 active:translate-y-0.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeNodeOffscreen
+                    ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
+                    : 'opacity-0 scale-75 translate-y-3 pointer-events-none'
+                }`}
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--accent)',
+                  boxShadow: '0 3px 0 var(--border-subtle)',
+                }}
+              >
+                {activeNodeDirection === 'up' ? (
+                  <ArrowUp size={20} strokeWidth={2.5} />
+                ) : (
+                  <ArrowDown size={20} strokeWidth={2.5} />
+                )}
+              </button>
+            </div>
           )}
         </div>
       </main>
+
+      {/* Inline Stage Intro Card Editor Modal for Admin */}
+      {editingStageIntro !== null && viewer.role === 'admin' && (() => {
+        const stageLessons = mergedLessons.filter((l) => l.stage === editingStageIntro);
+        const defaultTitle = stageLessons[0]?.topic ?? `Chặng ${editingStageIntro}`;
+        const defaults = getStageIntro(editingStageIntro, {}, mergedLessons);
+        return (
+          <StageIntroEditorModal
+            stage={editingStageIntro}
+            defaultTitle={defaultTitle}
+            defaultSummary={defaults.summary}
+            defaultVerse={defaults.verse}
+            lessonCount={stageLessons.length}
+            onClose={() => setEditingStageIntro(null)}
+          />
+        );
+      })()}
 
       {/* Duolingo-style Full-Screen Stage Picker (mobile full-screen, desktop centered modal) */}
       {stagePickerOpen && (
@@ -1328,7 +1885,7 @@ export function RoadmapPage() {
                 <X size={21} strokeWidth={2.2} />
               </button>
               <h2
-                className="font-serif text-[17px] font-semibold tracking-tight"
+                className="font-serif-bible text-[17px] font-semibold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
                 Lộ trình BibleAwake
@@ -1398,7 +1955,7 @@ export function RoadmapPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <p
-                          className="font-serif text-[14.5px] font-semibold leading-snug line-clamp-2"
+                          className="font-serif-bible text-[14.5px] font-semibold leading-snug line-clamp-2"
                           style={{ color: 'var(--text-primary)' }}
                         >
                           {s.topics}
@@ -1435,7 +1992,7 @@ export function RoadmapPage() {
                     <div className="mt-3 flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className="font-serif text-[16px] font-bold tracking-tight"
+                          className="font-serif-bible text-[16px] font-semibold tracking-tight"
                           style={{ color: 'var(--text-primary)' }}
                         >
                           Chặng {s.stage}

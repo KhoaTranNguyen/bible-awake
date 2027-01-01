@@ -1,4 +1,4 @@
-# Kiểm toán Microcopy & Voice & Tone Charter — Lời Hằng Sống
+# Kiểm toán Microcopy & Voice & Tone Charter — BibleAwake
 
 Tổng hợp từ đội sub-agent (**Microcopy Inventory Auditor** + **UX Writing Strategist**) và chuẩn **NN/g**, **Duolingo UX Writing**, **Material / Apple HIG**, **Readwise**.
 

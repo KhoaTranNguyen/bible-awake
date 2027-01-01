@@ -1,0 +1,339 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Noto Sans}
+\setmonofont{Liberation Mono}[Scale=0.85]
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\setcounter{tocdepth}{2}
+
+\title{\textbf{BibleAwake Tân Phú — Quy trình tương tác Database}\\Biểu đồ tuần tự (UML Sequence Diagrams) cho DynamoDB, Cognito \& S3}
+\author{Production: \url{https://bibleawake.online} \quad---\quad Region: \texttt{ap-southeast-1}\\Runtime: \texttt{nodejs24.x} (\texttt{arm64})}
+\date{Ngày cập nhật: 01/01/2027}
+
+\begin{document}
+\maketitle
+
+% ==============================================================================
+\section{Tổng quan kiến trúc \& 4 bảng DynamoDB}
+% ==============================================================================
+
+\begin{tcolorbox}[colback=blue!4,colframe=blue!55!black,title=\textbf{Tóm tắt hạ tầng dữ liệu (AWS SAM Serverless)},fonttitle=\footnotesize\bfseries,boxrule=0.6pt,arc=3pt,left=8pt,right=8pt,top=5pt,bottom=5pt]
+\footnotesize
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{Xác thực:} Amazon Cognito Google OAuth 2.0 (PKCE) cấp JWT cho API Gateway HTTP API.
+  \item \textbf{Backend:} AWS Lambda \texttt{ApiFunction} (\texttt{nodejs24.x}, \texttt{arm64}) thực hiện RBAC, kiểm tra allowlist và OCC (\texttt{expectedVersion}).
+  \item \textbf{Database:} 4 bảng Amazon DynamoDB ở chế độ \texttt{PAY\_PER\_REQUEST}, bật \texttt{PointInTimeRecovery}, \texttt{DeletionPolicy: Retain}.
+  \item \textbf{Tài nguyên tĩnh:} Amazon S3 + CloudFront (\texttt{EP9EGNA4SAV7T}); cập nhật \texttt{index.html} dùng điều kiện \texttt{IfMatch: ETag}.
+\end{itemize}
+\end{tcolorbox}
+
+\vspace{0.4cm}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{8.9cm}@{}}
+\toprule
+\textbf{Bảng DynamoDB} & \textbf{Khóa chính / GSI} & \textbf{Dữ liệu lưu trữ \& vai trò} \\
+\midrule
+\texttt{TeamMembersTable} & PK: \texttt{email} (\texttt{S}) & Danh sách Admin / Mod, trạng thái, bộ quyền (\texttt{canAddLessons}, \texttt{canEditInfoAndSchedule}, \texttt{canEditVideo}, \texttt{canEditQuestions}, \texttt{canViewLearners}), \texttt{version}. \\
+\midrule
+\texttt{LessonsTable} & PK: \texttt{id} (\texttt{S}) \newline GSI: \texttt{OwnerEmailIndex} (\texttt{ownerEmail}) & 78 bài gốc (auto-seed) + bài tự tạo (\texttt{customLessons}), câu hỏi \texttt{studyQuestions} / \texttt{videoQuestions} (\texttt{reflection|application}), \texttt{endingCards}, video, \texttt{unlockDate}, \texttt{version}. \\
+\midrule
+\texttt{StagesTable} & PK: \texttt{stage} (\texttt{N}) & \texttt{stage >= 1}: thông tin chặng \& lịch T2--T7 (\texttt{startDate/endDate}); \texttt{stage = 0}: cấu hình Landing; \texttt{stage = -1}: danh sách Nhóm sinh hoạt A--D. \\
+\midrule
+\texttt{UserProgressTable} & PK: \texttt{userEmail} (\texttt{S}) \newline SK: \texttt{itemKey} (\texttt{S}) & Tách làm 3 loại bản ghi độc lập: \newline
+  $\bullet$ \texttt{PROFILE}: tên, ngày sinh, nhóm sinh hoạt, avatar, trạng thái onboarding. \newline
+  $\bullet$ \texttt{STUDY\_STATE}: bài đang học, highlight, đáp án nháp, video đã xem, \texttt{version} (OCC). \newline
+  $\bullet$ \texttt{SUBMISSION\#study:<chId>} / \texttt{SUBMISSION\#video:<vidId>}: bản chụp nộp bài bất biến (10đ Quan sát, 20đ Suy ngẫm, +5đ thưởng Áp dụng, \texttt{review.status = "pending"}). \\
+\bottomrule
+\end{tabular}
+}
+
+\vspace{0.6cm}
+
+\begin{tcolorbox}[colback=orange!5,colframe=orange!70!black,title=\textbf{Quy ước ký hiệu trong biểu đồ tuần tự},fonttitle=\footnotesize\bfseries,boxrule=0.6pt,arc=3pt,left=8pt,right=8pt,top=5pt,bottom=5pt]
+\footnotesize
+\begin{tabular}{@{}ll@{\hspace{1.4cm}}ll@{}}
+  $\longrightarrow$ & Lời gọi API / thao tác ghi DB & \textcolor{teal!70!black}{\textbf{\texttt{loop}}} & Vòng lặp xử lý từng phần tử \\
+  \textcolor{green!55!black}{$-\!-\!\rightarrow$} & Phản hồi thành công (\texttt{200 OK}) & \textcolor{gray!70!black}{\textbf{\texttt{alt}}} & Rẽ nhánh điều kiện (thành công / lỗi) \\
+  \textcolor{red!70!black}{$-\!-\!\rightarrow$} & Lỗi / xung đột (\texttt{401}, \texttt{409}, lỗi SDK) & \textcolor{red!70!black}{$\longrightarrow$} & Thao tác xóa / đặt lại dữ liệu \\
+\end{tabular}
+\end{tcolorbox}
+
+\vspace{0.3cm}
+
+% ==============================================================================
+\newpage
+\section{Luồng Học viên \& \texttt{PROGRESS\_TABLE}}
+% ==============================================================================
+
+\subsection{Đăng nhập Google OAuth (PKCE) \& Hydrate dữ liệu}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=2.85cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black}
+]
+  \node[actor] (B)  at (0,0)    {\textbf{Browser SPA}};
+  \node[actor] (C)  at (3.8,0)  {\textbf{Cognito}\\{\scriptsize Google PKCE}};
+  \node[actor] (L)  at (7.6,0)  {\textbf{API GW + Lambda}\\{\scriptsize Node.js 24}};
+  \node[actor] (CFG) at (11.4,0) {\textbf{TEAM / LESSONS}\\{\scriptsize \textbf{/ STAGES}}};
+  \node[actor] (P)  at (15.2,0) {\textbf{\texttt{PROGRESS\_TABLE}}};
+
+  \foreach \x in {0, 3.8, 7.6, 11.4, 15.2} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-6.6);
+
+  \draw[msg] (0,-1.25)   -- node[above, font=\scriptsize] {OAuth redirect + PKCE verifier} (3.8,-1.25);
+  \draw[ret] (3.8,-2.05) -- node[above, font=\scriptsize] {JWT (\texttt{id\_token}, \texttt{access\_token})} (0,-2.05);
+
+  \draw[msg] (0,-2.95)    -- node[above, font=\scriptsize] {\texttt{GET /api/me}, \texttt{/lessons}, \texttt{/stages}, \texttt{/progress} (Bearer)} (7.6,-2.95);
+  \draw[msg] (7.6,-3.80)  -- node[above, font=\scriptsize] {Đọc \texttt{role}, bài học, lịch chặng (\texttt{-1, 0, 1..26})} (11.4,-3.80);
+  \draw[ret] (11.4,-4.55) -- node[above, font=\scriptsize] {Dữ liệu cấu hình \& nội dung bài học} (7.6,-4.55);
+
+  \draw[msg] (7.6,-5.35)  -- node[above, font=\scriptsize] {\texttt{Query(userEmail)} (đọc \texttt{PROFILE}, \texttt{STUDY\_STATE}, \texttt{SUBMISSION\#*})} (15.2,-5.35);
+  \draw[ret] (15.2,-6.10) -- node[above, font=\scriptsize] {Hồ sơ + tiến độ + bản chụp đã nộp (\texttt{200 OK})} (0,-6.10);
+\end{tikzpicture}
+\end{center}
+\noindent{\scriptsize\color{gray!70!black}\textit{Ghi chú tương thích ngược:} Nếu bản ghi cũ còn lưu \texttt{submissionSnapshots} trong \texttt{STUDY\_STATE}, SPA vẫn hydrate bình thường trước khi lần nộp mới ghi sang khóa \texttt{SUBMISSION\#*}.}
+
+\vspace{1.3cm}
+
+\subsection{Đồng bộ Offline-first \texttt{STUDY\_STATE} (Debounce 1.2s + OCC \texttt{version})}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.4cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black},
+  err/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=red!70!black}
+]
+  \node[actor] (B) at (0,0)    {\textbf{Browser SPA}\\{\scriptsize Zustand + localStorage}};
+  \node[actor] (L) at (5.8,0)  {\textbf{API GW + Lambda}\\{\scriptsize Allowlist check}};
+  \node[actor] (P) at (11.6,0) {\textbf{\texttt{PROGRESS\_TABLE}}\\{\scriptsize \texttt{SK="STUDY\_STATE"}}};
+
+  \foreach \x in {0, 5.8, 11.6} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-7.2);
+
+  \draw[msg] (0,-1.15) -- (0.75,-1.15) -- (0.75,-1.75) -- (0,-1.75);
+  \node[font=\scriptsize, anchor=west, align=left] at (0.9,-1.45) {Lưu cục bộ ngay (highlight, đáp án, video)\\debounce \texttt{1.2s} hoặc sự kiện \texttt{pagehide}};
+
+  \draw[msg] (0,-2.55)    -- node[above, font=\scriptsize] {\texttt{PUT /api/progress} \{\texttt{profile?}, \texttt{studyState}, \texttt{expectedVersion}\}} (5.8,-2.55);
+  \draw[msg] (5.8,-3.35)  -- node[above, font=\scriptsize] {\texttt{UpdateItem} với điều kiện \texttt{version = :expected}} (11.6,-3.35);
+
+  \draw[thick, draw=gray!60] (-0.4,-3.85) rectangle (12.0,-6.85);
+  \node[fill=gray!60, text=white, font=\bfseries\tiny, anchor=north west, inner sep=2pt] at (-0.4,-3.85) {alt};
+
+  \draw[ret] (11.6,-4.55) -- node[above, font=\scriptsize] {\texttt{[version khớp]} Ghi thành công $\rightarrow$ \texttt{version + 1}} (5.8,-4.55);
+  \draw[ret] (5.8,-5.15)  -- node[above, font=\scriptsize] {\texttt{200 OK} \{\texttt{version}, \texttt{updatedAt}\}} (0,-5.15);
+
+  \draw[dashed, gray!50] (-0.4,-5.55) -- (12.0,-5.55);
+
+  \draw[err] (11.6,-6.05) -- node[above, font=\scriptsize] {\texttt{[lệch version]} \texttt{ConditionalCheckFailedException}} (5.8,-6.05);
+  \draw[err] (5.8,-6.60)  -- node[above, font=\scriptsize] {\texttt{409 Conflict} $\rightarrow$ SPA kéo lại state mới \& gộp (retry backoff)} (0,-6.60);
+\end{tikzpicture}
+\end{center}
+\noindent{\scriptsize\color{gray!70!black}\textit{Tách bạch \texttt{PROFILE} và \texttt{STUDY\_STATE}:} Đổi tên hiển thị hoặc avatar không ghi đè hay làm xung đột \texttt{version} với dữ liệu học tập.}
+
+% ==============================================================================
+\newpage
+\subsection{Nộp bài (\texttt{SUBMISSION\#study|video:<id>}) \& Đặt lại bài}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.4cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black},
+  comp/.style={-{Stealth[length=2.2mm]}, thick, draw=red!70!black}
+]
+  \node[actor] (B) at (0,0)    {\textbf{Browser SPA}};
+  \node[actor] (L) at (5.8,0)  {\textbf{API GW + Lambda}\\{\scriptsize \texttt{handlePutProgress}}};
+  \node[actor] (P) at (11.6,0) {\textbf{\texttt{PROGRESS\_TABLE}}\\{\scriptsize \texttt{SK="SUBMISSION\#..."}}};
+
+  \foreach \x in {0, 5.8, 11.6} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-7.0);
+
+  \draw[thick, draw=gray!60] (-0.8,-1.05) rectangle (12.4,-6.65);
+  \node[fill=gray!60, text=white, font=\bfseries\tiny, anchor=north west, inner sep=2pt] at (-0.8,-1.05) {alt};
+
+  % Branch 1: Submit
+  \draw[msg] (0,-1.95)    -- node[above, font=\scriptsize] {\texttt{[Nộp bài]} \texttt{PUT /api/progress} (\texttt{kind}, \texttt{targetId}, \texttt{answers})} (5.8,-1.95);
+  \draw[msg] (5.8,-2.85)  -- node[above, font=\scriptsize] {\texttt{PutItem} \texttt{SK="SUBMISSION\#study:<chId>"} hoặc \texttt{video:<vidId>}} (11.6,-2.85);
+  \node[font=\scriptsize, text=gray!70!black] at (8.7,-3.22) {(10đ Quan sát $\cdot$ 20đ Suy ngẫm $\cdot$ +5đ thưởng Áp dụng $\cdot$ \texttt{review: "pending"})};
+  \draw[ret] (11.6,-3.85) -- node[above, font=\scriptsize] {\texttt{200 OK} (item độc lập, không ảnh hưởng bài khác)} (0,-3.85);
+
+  \draw[dashed, gray!50] (-0.8,-4.25) -- (12.4,-4.25);
+
+  % Branch 2: Reset
+  \draw[comp] (0,-5.00)    -- node[above, font=\scriptsize] {\texttt{[Admin/Mod đặt lại]} \texttt{PUT /api/progress} (\texttt{deleted: true})} (5.8,-5.00);
+  \draw[comp] (5.8,-5.75)  -- node[above, font=\scriptsize] {\texttt{DeleteItem} \texttt{SK="SUBMISSION\#<kind>:<targetId>"}} (11.6,-5.75);
+  \draw[ret]  (11.6,-6.40) -- node[above, font=\scriptsize] {\texttt{200 OK} $\rightarrow$ cập nhật lại \texttt{STUDY\_STATE}} (0,-6.40);
+\end{tikzpicture}
+\end{center}
+\noindent{\scriptsize\color{gray!70!black}\textit{Lý do tách \texttt{SUBMISSION\#*}:} Giữ \texttt{STUDY\_STATE} nhỏ gọn khi ghi thường xuyên, đồng thời tránh chạm giới hạn 400KB/item của DynamoDB và sẵn sàng cho tính năng chấm tay về sau.}
+
+\vspace{1.5cm}
+
+\subsection{Đăng xuất an toàn (\texttt{flush} $\rightarrow$ \texttt{stop} $\rightarrow$ \texttt{wipe})}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.4cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black},
+  comp/.style={-{Stealth[length=2.2mm]}, thick, draw=red!70!black}
+]
+  \node[actor] (B) at (0,0)    {\textbf{Browser SPA}};
+  \node[actor] (L) at (5.8,0)  {\textbf{API GW + Lambda}};
+  \node[actor] (P) at (11.6,0) {\textbf{\texttt{PROGRESS\_TABLE}}};
+
+  \foreach \x in {0, 5.8, 11.6} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-5.6);
+
+  \draw[msg] (0,-1.30)   -- node[above, font=\scriptsize] {\texttt{flushProgressSyncNow()} $\rightarrow$ gửi nốt \texttt{PUT /api/progress}} (5.8,-1.30);
+  \draw[msg] (5.8,-2.15) -- node[above, font=\scriptsize] {Ghi bản \texttt{STUDY\_STATE} cuối cùng} (11.6,-2.15);
+  \draw[ret] (11.6,-2.95) -- node[above, font=\scriptsize] {\texttt{200 OK} (hoặc bỏ qua nếu timeout)} (0,-2.95);
+
+  \draw[comp] (0,-3.75) -- (0.75,-3.75) -- (0.75,-4.45) -- (0,-4.45);
+  \node[font=\scriptsize, anchor=west, align=left] at (0.9,-4.10) {\texttt{stopProgressSync()} $\rightarrow$ xóa JWT Cognito\\\& reset sạch Zustand + \texttt{localStorage}};
+
+  \draw[ret] (0,-5.15) -- node[above, font=\scriptsize] {Trở về trang đăng nhập (không còn dữ liệu người dùng cũ)} (5.8,-5.15);
+\end{tikzpicture}
+\end{center}
+
+% ==============================================================================
+\newpage
+\section{Luồng Admin / Mod, OCC \& Hạ tầng phụ trợ}
+% ==============================================================================
+
+\subsection{Tự động khởi tạo 78 bài gốc (Idempotent Auto-seed)}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.4cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black}
+]
+  \node[actor] (A) at (0,0)    {\textbf{Admin SPA}\\{\scriptsize \texttt{AdminPage} (chỉ Admin)}};
+  \node[actor] (L) at (5.8,0)  {\textbf{API GW + Lambda}\\{\scriptsize Verify \texttt{role === "admin"}}};
+  \node[actor] (D) at (11.6,0) {\textbf{\texttt{LESSONS\_TABLE}}\\{\scriptsize PK: \texttt{id}}};
+
+  \foreach \x in {0, 5.8, 11.6} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-5.6);
+
+  \draw[msg] (0,-1.30) -- node[above, font=\scriptsize] {\texttt{POST /api/admin/lessons/seed} \{\texttt{lessons[78]}\}} (5.8,-1.30);
+
+  \draw[thick, draw=teal!70!black, fill=teal!5, fill opacity=0.45] (5.4,-1.85) rectangle (12.0,-3.95);
+  \node[fill=teal!70!black, text=white, font=\bfseries\tiny, anchor=north west, inner sep=2pt] at (5.4,-1.85) {loop \texttt{[mỗi bài trong 78 bài gốc]}};
+  \draw[msg] (5.8,-2.70)  -- node[above, font=\scriptsize] {\texttt{PutCommand} (\texttt{attribute\_not\_exists(id)})} (11.6,-2.70);
+  \draw[ret] (11.6,-3.50) -- node[above, font=\scriptsize] {Mới tạo (\texttt{seeded}) hoặc đã tồn tại (\texttt{skipped})} (5.8,-3.50);
+
+  \draw[ret] (5.8,-4.65) -- node[above, font=\scriptsize] {\texttt{200 OK} \{\texttt{seeded}, \texttt{skipped}\} $\rightarrow$ hydrate \texttt{customLessons} về store} (0,-4.65);
+\end{tikzpicture}
+\end{center}
+\noindent{\scriptsize\color{gray!70!black}\textit{Tính bất biến (Idempotent):} Điều kiện \texttt{attribute\_not\_exists(id)} bảo đảm không bao giờ ghi đè nội dung bài học đã được Admin/Mod chỉnh sửa.}
+
+\vspace{1.4cm}
+
+\subsection{Soạn bài 4 tab \& Kiểm soát xung đột OCC (\texttt{PUT /api/lessons/\{id\}})}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.4cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black},
+  err/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=red!70!black}
+]
+  \node[actor] (A) at (0,0)    {\textbf{Admin / Mod SPA}\\{\scriptsize 4 tab soạn câu hỏi}};
+  \node[actor] (L) at (5.8,0)  {\textbf{API GW + Lambda}\\{\scriptsize Check RBAC}};
+  \node[actor] (D) at (11.6,0) {\textbf{\texttt{LESSONS\_TABLE}}\\{\scriptsize \texttt{version} OCC}};
+
+  \foreach \x in {0, 5.8, 11.6} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-6.8);
+
+  \draw[msg] (0,-1.30)   -- node[above, font=\scriptsize] {\texttt{PUT /api/lessons/\{id\}} \{\texttt{patch}, \texttt{expectedVersion}\}} (5.8,-1.30);
+  \draw[msg] (5.8,-2.15) -- node[above, font=\scriptsize] {\texttt{UpdateCommand} (\texttt{version = :expected}) $\rightarrow$ \texttt{version + 1}} (11.6,-2.15);
+
+  \draw[thick, draw=gray!60] (-0.4,-2.65) rectangle (12.0,-6.25);
+  \node[fill=gray!60, text=white, font=\bfseries\tiny, anchor=north west, inner sep=2pt] at (-0.4,-2.65) {alt};
+
+  \draw[ret] (11.6,-3.45) -- node[above, font=\scriptsize] {\texttt{[version khớp]} Đã cập nhật (\texttt{version + 1}, ISO \texttt{updatedAt})} (5.8,-3.45);
+  \draw[ret] (5.8,-4.15)  -- node[above, font=\scriptsize] {\texttt{200 OK} $\rightarrow$ đồng bộ bản ghi mới về giao diện} (0,-4.15);
+
+  \draw[dashed, gray!50] (-0.4,-4.60) -- (12.0,-4.60);
+
+  \draw[err] (11.6,-5.25) -- node[above, font=\scriptsize] {\texttt{[2 người lưu cùng lúc]} \texttt{ConditionalCheckFailed}} (5.8,-5.25);
+  \draw[err] (5.8,-5.90)  -- node[above, font=\scriptsize] {\texttt{409 Conflict} $\rightarrow$ giữ bản nháp (\texttt{pendingPatchRef}) \& báo tải lại} (0,-5.90);
+\end{tikzpicture}
+\end{center}
+\noindent{\scriptsize\color{gray!70!black}\textit{Xóa bài tự tạo:} Chỉ tài khoản Admin mới được phép gọi \texttt{DELETE /api/lessons/\{id\}}.}
+
+% ==============================================================================
+\newpage
+\subsection{Lịch chặng T2--T7, Landing \& \texttt{syncIndexHtmlMeta}}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.1cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black}
+]
+  \node[actor] (A) at (0,0)    {\textbf{Admin / Mod SPA}};
+  \node[actor] (L) at (4.6,0)  {\textbf{API GW + Lambda}};
+  \node[actor] (S) at (9.2,0)  {\textbf{\texttt{STAGES\_TABLE}}\\{\scriptsize \texttt{-1, 0, 1..26}}};
+  \node[actor] (C) at (13.8,0) {\textbf{S3 / CloudFront}\\{\scriptsize \texttt{index.html}}};
+
+  \foreach \x in {0, 4.6, 9.2, 13.8} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-6.8);
+
+  \draw[msg] (0,-1.30)   -- node[above, font=\scriptsize] {\texttt{PUT /api/stages/\{stage\}} hoặc \texttt{/api/admin/site/landing}} (4.6,-1.30);
+  \draw[msg] (4.6,-2.15) -- node[above, font=\scriptsize] {\texttt{UpdateCommand} (\texttt{startDate/endDate} hoặc Landing config)} (9.2,-2.15);
+  \draw[ret] (9.2,-2.90) -- node[above, font=\scriptsize] {Đã lưu vào \texttt{STAGES\_TABLE}} (4.6,-2.90);
+
+  \draw[msg] (4.6,-3.80)  -- node[above, font=\scriptsize] {\texttt{syncIndexHtmlMeta}: \texttt{S3 GetObject(index.html)}} (13.8,-3.80);
+  \draw[msg] (4.6,-4.65)  -- node[above, font=\scriptsize] {Thay title/OG (callback an toàn \texttt{\$}) $\rightarrow$ \texttt{PutObject(IfMatch: ETag)}} (13.8,-4.65);
+  \draw[msg] (4.6,-5.45)  -- node[above, font=\scriptsize] {\texttt{CreateInvalidation("/index.html", uuid)}} (13.8,-5.45);
+  \draw[ret] (4.6,-6.25)  -- node[above, font=\scriptsize] {\texttt{200 OK} (SEO meta đồng bộ với trang chủ)} (0,-6.25);
+\end{tikzpicture}
+\end{center}
+\noindent{\scriptsize\color{gray!70!black}\textit{Chống ghi đè S3:} Header \texttt{IfMatch: ETag} bảo đảm hai lần cập nhật Landing đồng thời không ghi đè lẫn nhau.}
+
+\vspace{1.4cm}
+
+\subsection{Xem danh sách học viên \& Xóa học viên an toàn (2 bước)}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={rectangle, rounded corners=3pt, draw=blue!65!black, fill=blue!8, thick, align=center, minimum width=3.1cm, minimum height=9mm, inner sep=3pt},
+  msg/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=green!55!black},
+  err/.style={-{Stealth[length=2.2mm]}, thick, dashed, draw=red!70!black},
+  comp/.style={-{Stealth[length=2.2mm]}, thick, draw=red!70!black}
+]
+  \node[actor] (A) at (0,0)    {\textbf{Admin SPA}};
+  \node[actor] (L) at (4.6,0)  {\textbf{API GW + Lambda}};
+  \node[actor] (C) at (9.2,0)  {\textbf{Amazon Cognito}};
+  \node[actor] (P) at (13.8,0) {\textbf{\texttt{PROGRESS\_TABLE}}};
+
+  \foreach \x in {0, 4.6, 9.2, 13.8} \draw[dashed, gray!55] (\x,-0.52) -- (\x,-7.8);
+
+  \draw[msg] (0,-1.20)    -- node[above, font=\scriptsize] {\texttt{GET /api/learners} (Admin / \texttt{canViewLearners})} (4.6,-1.20);
+  \draw[msg] (4.6,-2.00)  -- node[above, font=\scriptsize] {\texttt{Scan} với \texttt{ProjectionExpression} gọn (không kéo snapshot)} (13.8,-2.00);
+  \draw[ret] (13.8,-2.75) -- node[above, font=\scriptsize] {\texttt{200 OK} (danh sách + tóm tắt tiến độ)} (0,-2.75);
+
+  \draw[comp] (0,-3.65)   -- node[above, font=\scriptsize] {\texttt{DELETE /api/learners/\{email\}} (chỉ Admin)} (4.6,-3.65);
+  \draw[comp] (4.6,-4.45) -- node[above, font=\scriptsize] {\textbf{Bước 1:} \texttt{AdminDeleteUser(email)}} (9.2,-4.45);
+
+  \draw[thick, draw=gray!60] (-0.3,-4.90) rectangle (14.2,-7.45);
+  \node[fill=gray!60, text=white, font=\bfseries\tiny, anchor=north west, inner sep=2pt] at (-0.3,-4.90) {alt};
+
+  \draw[comp] (4.6,-5.70)  -- node[above, font=\scriptsize] {\texttt{[Cognito OK]} \textbf{Bước 2:} \texttt{Query} + \texttt{BatchWrite(Delete)} toàn bộ item của user} (13.8,-5.70);
+  \draw[ret]  (13.8,-6.30) -- node[above, font=\scriptsize] {\texttt{200 OK} (đã xóa cả Cognito \& \texttt{PROFILE/STUDY\_STATE/SUBMISSION\#*})} (0,-6.30);
+
+  \draw[dashed, gray!50] (-0.3,-6.65) -- (14.2,-6.65);
+
+  \draw[err]  (9.2,-7.15)  -- node[above, font=\scriptsize] {\texttt{[Cognito lỗi]} Dừng ngay, trả lỗi --- giữ nguyên dữ liệu DB nhất quán} (0,-7.15);
+\end{tikzpicture}
+\end{center}
+
+\end{document}

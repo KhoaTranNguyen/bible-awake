@@ -1,4 +1,4 @@
-# Template Lộ Trình 78 Bài Học — Lời Hằng Sống
+# Template Lộ Trình 78 Bài Học — BibleAwake
 
 - **Tổng số bài:** 78 bài (`04/01/2027` → `23/07/2027`)
 - **Cấu trúc chặng:** 26 chặng × 3 bài + **26 mốc `Nhìn lại · Chặng N`** (sau mỗi 3 bài liên tiếp)

@@ -19,6 +19,7 @@ const PERM_LABELS: { key: keyof ModPermissions; label: string; desc: string }[] 
   { key: 'canAddLessons', label: 'Thêm bài / chặng', desc: 'Tạo bài và chặng mới' },
   { key: 'canEditInfoAndSchedule', label: 'Sửa thông tin & lịch', desc: 'Chủ đề, sách, đoạn, ngày mở' },
   { key: 'canEditVideo', label: 'Thêm/sửa video & CC', desc: 'Gắn link YouTube & phụ đề' },
+  { key: 'canViewLearners', label: 'Xem học viên', desc: 'Quản lý danh sách & nhóm' },
 ];
 
 const useRemoteTeam = isAwsConfigured && isAwsApiConfigured;
@@ -46,6 +47,9 @@ function normalizeRemoteMember(raw: Record<string, unknown>, idx: number): Displ
         permsRaw.canEditInfoAndSchedule ?? DEFAULT_MOD_PERMISSIONS.canEditInfoAndSchedule,
       ),
       canEditVideo: Boolean(permsRaw.canEditVideo ?? DEFAULT_MOD_PERMISSIONS.canEditVideo),
+      canViewLearners: Boolean(
+        permsRaw.canViewLearners ?? DEFAULT_MOD_PERMISSIONS.canViewLearners,
+      ),
     },
     addedAt: Number(raw.addedAt ?? Date.now()),
   };
@@ -468,7 +472,7 @@ export function TeamPermissionsPanel() {
                     Toàn quyền xem tất cả bài học, quản lý chặng, nội dung, video và phân quyền thành viên.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-1">
                     {PERM_LABELS.map((p) => {
                       const enabled = m.permissions[p.key];
                       const permBusy = mutatingKey === `perm:${m.email}:${p.key}`;

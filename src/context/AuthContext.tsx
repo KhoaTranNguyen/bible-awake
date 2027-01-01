@@ -1,12 +1,19 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  getSavedCognitoSession,
+  clearSavedCognitoSession,
+  getValidCognitoSession,
   handleCognitoCallback,
   isAwsConfigured,
   signInWithCognitoGoogle,
   signOutCognito,
 } from '../lib/awsAuth';
-import { awsApi, isAwsApiConfigured } from '../lib/apiClient';
+import { ApiError, awsApi, isAwsApiConfigured } from '../lib/apiClient';
+import {
+  flushProgressSyncNow,
+  hydrateStudyStateFromItems,
+  startProgressSync,
+  stopProgressSync,
+} from '../lib/progressSync';
 import { useTeamStore } from '../store/useTeamStore';
 import { useAdminStore } from '../store/useAdminStore';
 import { useAppStore } from '../store/useAppStore';
@@ -15,6 +22,8 @@ export type AppUserRole = 'admin' | 'mod' | 'learner';
 
 const LOCAL_AUTH_KEY = 'bible-awake-local-session';
 const PREVIEW_AS_LEARNER_KEY = 'bible-awake-admin-preview-learner';
+const LAST_USER_EMAIL_KEY = 'bible-awake-last-user-email';
+const ADMIN_STUDIO_STORAGE_KEY = 'bible-awake-admin-studio-state-v1';
 
 interface AuthContextValue {
   loading: boolean;
@@ -45,6 +54,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   });
   const { members, signInAs } = useTeamStore();
+  const progressSyncCleanupRef = useRef<(() => void) | null>(null);
+
+  const resetClientSessionState = () => {
+    progressSyncCleanupRef.current?.();
+    progressSyncCleanupRef.current = null;
+    stopProgressSync();
+    useAppStore.getState().resetUserData();
+    useAdminStore.getState().resetAll();
+    setAdminPreviewAsLearner(false);
+    try {
+      localStorage.removeItem(ADMIN_STUDIO_STORAGE_KEY);
+      sessionStorage.removeItem(PREVIEW_AS_LEARNER_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const toggleAdminPreviewAsLearner = () => {
     setAdminPreviewAsLearner((prev) => {
@@ -64,11 +89,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function bootstrap() {
       if (isAwsConfigured) {
         try {
-          const session = (await handleCognitoCallback()) ?? getSavedCognitoSession();
+          const session = (await handleCognitoCallback()) ?? (await getValidCognitoSession());
           if (!active) return;
 
           if (session?.email) {
-            setEmail(session.email);
+            const normalizedEmail = session.email.trim().toLowerCase();
+            try {
+              const lastEmail = localStorage.getItem(LAST_USER_EMAIL_KEY);
+              if (lastEmail && lastEmail !== normalizedEmail) {
+                resetClientSessionState();
+              }
+              localStorage.setItem(LAST_USER_EMAIL_KEY, normalizedEmail);
+            } catch {
+              // ignore storage errors
+            }
+            setEmail(normalizedEmail);
             if (isAwsApiConfigured) {
               try {
                 const me = await awsApi.getMe();
@@ -77,13 +112,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setName(me.name ?? session.email.split('@')[0]);
                 useAppStore.getState().updateProfile({
                   displayName: me.name ?? session.email.split('@')[0],
-                  email: session.email,
+                  email: normalizedEmail,
                 });
-                // Hydrate shared ownerGroupEmails mapping (stage === 0 config record)
+
+                // Bootstrap lightweight PROFILE + STUDY_STATE from DynamoDB (lazy-load DRAFT#/SUBMISSION# per lesson)
+                try {
+                  const progRes = await awsApi.getProgress('bootstrap');
+                  if (!active) return;
+                  const items = (progRes.items ?? []) as Record<string, unknown>[];
+                  hydrateStudyStateFromItems(items);
+                  progressSyncCleanupRef.current?.();
+                  progressSyncCleanupRef.current = startProgressSync(normalizedEmail);
+                  const savedProfile = items.find(
+                    (it) => it.itemKey === 'PROFILE',
+                  );
+                  if (savedProfile && savedProfile.onboardingCompleted === true) {
+                    const lastNameStr = String(savedProfile.lastName ?? '').trim();
+                    const firstNameStr = String(savedProfile.firstName ?? '').trim();
+                    const fullName = `${lastNameStr} ${firstNameStr}`.trim();
+                    const savedName =
+                      fullName ||
+                      (typeof savedProfile.displayName === 'string' && savedProfile.displayName.trim()
+                        ? savedProfile.displayName.trim()
+                        : me.name ?? session.email.split('@')[0]);
+                    setName(savedName);
+                    useAppStore.getState().updateProfile({
+                      lastName: lastNameStr,
+                      firstName: firstNameStr,
+                      birthday: String(savedProfile.birthday ?? ''),
+                      youthGroup: (savedProfile.youthGroup as '' | 'A' | 'B' | 'C' | 'D') ?? '',
+                      bio:
+                        typeof savedProfile.bio === 'string'
+                          ? savedProfile.bio
+                          : useAppStore.getState().profile.bio,
+                      outfit:
+                        savedProfile.outfit === 'sage' ||
+                        savedProfile.outfit === 'bronze' ||
+                        savedProfile.outfit === 'indigo' ||
+                        savedProfile.outfit === 'linen'
+                          ? savedProfile.outfit
+                          : useAppStore.getState().profile.outfit,
+                      displayName: savedName,
+                      characterName: savedName,
+                      onboardingCompleted: true,
+                    });
+                  } else if (me.role !== 'admin') {
+                    useAppStore.getState().updateProfile({ onboardingCompleted: false });
+                  }
+                } catch {
+                  // Leave local onboarding flag as fallback if progress check fails
+                }
+
+                // Hydrate shared ownerGroupEmails (stage === 0) + global Stage Intro Cards (stage >= 1)
                 awsApi
                   .listStages()
                   .then((stageRes) => {
-                    const cfg = ((stageRes.stages ?? []) as Record<string, unknown>[]).find(
+                    const list = (stageRes.stages ?? []) as Record<string, unknown>[];
+                    const cfg = list.find(
                       (s) => Number(s.stage) === 0 && s.type === 'owner_groups',
                     );
                     if (cfg?.mapping && typeof cfg.mapping === 'object') {
@@ -91,13 +176,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         .getState()
                         .replaceOwnerGroupEmails(cfg.mapping as Record<string, string>);
                     }
+                    const intros: Record<
+                      number,
+                      { title?: string; summary?: string; verse?: string; startDate?: string; endDate?: string }
+                    > = {};
+                    for (const s of list) {
+                      const stageNum = Number(s.stage);
+                      if (stageNum >= 1 && s.stageIntro && typeof s.stageIntro === 'object') {
+                        const raw = s.stageIntro as Record<string, unknown>;
+                        intros[stageNum] = {
+                          title: typeof raw.title === 'string' ? raw.title : '',
+                          summary: typeof raw.summary === 'string' ? raw.summary : '',
+                          verse: typeof raw.verse === 'string' ? raw.verse : '',
+                          startDate: typeof raw.startDate === 'string' ? raw.startDate : '',
+                          endDate: typeof raw.endDate === 'string' ? raw.endDate : '',
+                        };
+                      }
+                    }
+                    if (Object.keys(intros).length > 0) {
+                      useAdminStore.getState().hydrateStageIntros(intros);
+                    }
                   })
                   .catch(() => {});
-              } catch {
-                // Default safely to least-privilege learner if /api/me fails
+              } catch (err) {
+                // Only clear Cognito session on 401/403 so transient network/5xx errors don't sign users out
                 if (!active) return;
-                setRole('learner');
-                setName(session.email.split('@')[0]);
+                const status = err instanceof ApiError ? err.status : 0;
+                if (status === 401 || status === 403) {
+                  clearSavedCognitoSession();
+                  setEmail(null);
+                  setRole(null);
+                  setName(null);
+                }
               }
             } else {
               setRole('learner');
@@ -138,6 +248,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     bootstrap();
     return () => {
       active = false;
+      progressSyncCleanupRef.current?.();
+      progressSyncCleanupRef.current = null;
+      stopProgressSync();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -171,11 +284,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = () => {
+    flushProgressSyncNow();
+    resetClientSessionState();
+    try {
+      localStorage.removeItem(LAST_USER_EMAIL_KEY);
+    } catch {
+      // ignore storage errors
+    }
     if (isAwsConfigured) {
+      setLoading(true);
       signOutCognito();
-      setEmail(null);
-      setName(null);
-      setRole(null);
       return;
     }
     sessionStorage.removeItem(LOCAL_AUTH_KEY);

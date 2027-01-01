@@ -15,12 +15,12 @@ function LoadingScreen() {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated } = useAuth();
+  const { loading, isAuthenticated, role } = useAuth();
   const onboardingCompleted = useAppStore((s) => s.profile.onboardingCompleted);
   const location = useLocation();
   if (loading) return <LoadingScreen />;
   if (!isAuthenticated) return <Navigate to="/" replace />;
-  if (!onboardingCompleted && location.pathname !== '/onboarding') {
+  if (role !== 'admin' && !onboardingCompleted && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />;
   }
   return <>{children}</>;

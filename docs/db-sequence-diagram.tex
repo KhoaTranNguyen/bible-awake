@@ -1,0 +1,477 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[a4paper,landscape,margin=1.0cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,fit,shapes.geometric}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+% Fonts with full Vietnamese diacritics support
+\setmainfont{Noto Sans}
+\newfontfamily\displayfont{Liberation Serif}
+\setmonofont{Liberation Mono}[Scale=0.88]
+
+% BibleAwake editorial palette
+\definecolor{baPaper}{HTML}{FAF9F6}
+\definecolor{baCard}{HTML}{FFFFFF}
+\definecolor{baPanel}{HTML}{F3EFE7}
+\definecolor{baBorder}{HTML}{DDD5C7}
+\definecolor{baInk}{HTML}{1F1E1A}
+\definecolor{baMuted}{HTML}{5F594E}
+\definecolor{baAccent}{HTML}{7C5C38}
+\definecolor{baAccentSoft}{HTML}{F3EAE0}
+\definecolor{baSage}{HTML}{4F6B52}
+\definecolor{baSageSoft}{HTML}{EBF1EC}
+\definecolor{baSlate}{HTML}{3E5266}
+\definecolor{baSlateSoft}{HTML}{ECF1F6}
+\definecolor{baWarn}{HTML}{9A4E32}
+\definecolor{baWarnSoft}{HTML}{F8ECE7}
+\definecolor{baDB}{HTML}{614A2B}
+\definecolor{baDBSoft}{HTML}{F6F0E6}
+
+\pagecolor{baPaper}
+\color{baInk}
+
+% TikZ styles — spacious typography for 2 phases per page
+\tikzset{
+  actorBox/.style={
+    rectangle, rounded corners=4pt,
+    draw=baBorder, line width=0.9pt,
+    fill=baCard,
+    text width=3.65cm, minimum height=1.15cm,
+    align=center, inner sep=4pt,
+    font=\fontsize{8.5}{10.5}\selectfont\bfseries,
+    text=baInk
+  },
+  actorDB/.style={
+    actorBox,
+    draw=baAccent, line width=1.0pt,
+    fill=baDBSoft,
+    text=baDB
+  },
+  actorCompute/.style={
+    actorBox,
+    draw=baSlate, line width=0.95pt,
+    fill=baSlateSoft,
+    text=baSlate
+  },
+  actorAuth/.style={
+    actorBox,
+    draw=baSage, line width=0.95pt,
+    fill=baSageSoft,
+    text=baSage
+  },
+  lifeline/.style={
+    draw=baBorder, line width=0.8pt, dashed
+  },
+  req/.style={
+    -{Stealth[length=5.2pt,width=4.0pt]},
+    draw=baInk, line width=0.88pt
+  },
+  reqAccent/.style={
+    -{Stealth[length=5.2pt,width=4.0pt]},
+    draw=baAccent, line width=0.92pt
+  },
+  reqSage/.style={
+    -{Stealth[length=5.2pt,width=4.0pt]},
+    draw=baSage, line width=0.92pt
+  },
+  reqWarn/.style={
+    -{Stealth[length=5.2pt,width=4.0pt]},
+    draw=baWarn, line width=0.92pt
+  },
+  res/.style={
+    -{Stealth[length=4.8pt,width=3.8pt]},
+    draw=baMuted, line width=0.78pt, densely dashed
+  },
+  resOk/.style={
+    -{Stealth[length=4.8pt,width=3.8pt]},
+    draw=baSage, line width=0.82pt, densely dashed
+  },
+  resWarn/.style={
+    -{Stealth[length=4.8pt,width=3.8pt]},
+    draw=baWarn, line width=0.84pt, densely dashed
+  },
+  msgLabelBand/.style={
+    fill=baCard, fill opacity=0.94, text opacity=1,
+    inner xsep=3pt, inner ysep=1.5pt,
+    rounded corners=1.5pt,
+    font=\fontsize{8.0}{9.8}\selectfont,
+    text=baInk, align=center
+  },
+  phaseBox/.style={
+    rectangle, rounded corners=4pt,
+    draw=baBorder, line width=0.75pt,
+    fill=baCard, fill opacity=0.78
+  },
+  phaseTag/.style={
+    rectangle, rounded corners=2.5pt,
+    inner xsep=6pt, inner ysep=2.6pt,
+    font=\fontsize{7.8}{9.2}\selectfont\bfseries,
+    anchor=north west
+  },
+  noteBox/.style={
+    rectangle, rounded corners=3pt,
+    draw=baBorder, line width=0.65pt,
+    fill=baPanel,
+    inner xsep=6pt, inner ysep=4pt,
+    font=\fontsize{7.4}{9.0}\selectfont,
+    text=baMuted, align=left
+  }
+}
+
+% Helper macro: horizontal arrow with label centered above
+\newcommand{\seqMsg}[6]{
+  \draw[#1] (#2,#4) -- (#3,#4);
+  \node[#6, anchor=south] at ({(#2+#3)/2},{#4+0.07}) {#5};
+}
+
+% Helper macro: self-call loop on a lifeline
+\newcommand{\selfCall}[5]{
+  \draw[#1] (#2,#3) -- ({#2+0.68},#3) -- ({#2+0.68},#4) -- (#2,#4);
+  \node[msgLabelBand, anchor=west, align=left] at ({#2+0.80},{(#3+#4)/2}) {#5};
+}
+
+% Helper macro: shared legend bar
+\newcommand{\drawLegend}{
+  \node[anchor=north east, font=\fontsize{7.1}{8.5}\selectfont, text=baMuted] at (27.5,18.74) {%
+    \textcolor{baInk}{\rule{1.3em}{0.9pt}\raisebox{0.08ex}{$\blacktriangleright$}} Gọi API / Ghi DB \quad
+    \textcolor{baSage}{\rule{1.3em}{0.9pt}\raisebox{0.08ex}{$\blacktriangleright$}} Xác thực / Thành công \quad
+    \textcolor{baWarn}{\rule{1.3em}{0.9pt}\raisebox{0.08ex}{$\blacktriangleright$}} Nộp / Xung đột / Xóa \quad
+    \textcolor{baMuted}{\texttt{- -$\blacktriangleright$}} Phản hồi%
+  };
+}
+
+\begin{document}
+
+% =============================================================================
+% PAGE 1/4: LEARNER FLOW — AUTH/HYDRATE & STUDY_STATE OCC SYNC
+% =============================================================================
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (0,0) rectangle (27.6,18.9);
+
+  % Header
+  \node[anchor=north west, font=\fontsize{7.2}{8.5}\selectfont\bfseries, text=baAccent] at (0.1,18.84)
+    {BIBLEAWAKE TÂN PHÚ \textperiodcentered\ KIẾN TRÚC DỮ LIỆU \& DYNAMODB \textperiodcentered\ TRANG 1/4};
+  \node[anchor=north west, font=\displayfont\fontsize{18.5}{21}\selectfont\bfseries, text=baInk] at (0.1,18.42)
+    {Luồng Học viên — Xác thực \& Đồng bộ \texttt{STUDY\_STATE}};
+  \node[anchor=north west, font=\fontsize{8.3}{10}\selectfont, text=baMuted] at (0.1,17.64)
+    {Bootstrap nhẹ (\texttt{scope=bootstrap}: chỉ \texttt{PROFILE} + \texttt{STUDY\_STATE} index) và đồng bộ đáp án nháp theo từng bài \texttt{DRAFT\#<lessonId>} (debounce \texttt{1.2s} + OCC).};
+  \draw[baBorder, line width=0.85pt] (0.1,17.16) -- (27.5,17.16);
+  \drawLegend
+
+  % Lifelines
+  \def\xA{2.0}   % Browser SPA
+  \def\xB{6.8}   % Cognito
+  \def\xC{11.5}  % API Gateway
+  \def\xD{16.2}  % Lambda Node 24
+  \def\xE{20.9}  % TEAM/LESSONS/STAGES
+  \def\xF{25.6}  % PROGRESS_TABLE
+
+  \begin{scope}[on background layer]
+    \filldraw[phaseBox] (0.10,8.25) rectangle (27.50,15.20);
+    \filldraw[phaseBox] (0.10,1.10) rectangle (27.50, 7.85);
+    \fill[baAccentSoft, opacity=0.38] ({\xF-0.46},1.10) rectangle ({\xF+0.46},15.20);
+  \end{scope}
+
+  \foreach \x in {\xA,\xB,\xC,\xD,\xE,\xF}{
+    \draw[lifeline] (\x,15.55) -- (\x,0.98);
+  }
+
+  % Participant headers
+  \node[actorBox]     at (\xA,16.18) {Browser SPA\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}React 19 \textperiodcentered\ Zustand \textperiodcentered\ localStorage}};
+  \node[actorAuth]    at (\xB,16.18) {Amazon Cognito\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}Google OAuth 2.0 (PKCE)}};
+  \node[actorCompute] at (\xC,16.18) {API Gateway\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}HTTP API \textperiodcentered\ JWT Authorizer}};
+  \node[actorCompute] at (\xD,16.18) {Lambda (\texttt{ApiFunction})\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}Node.js 24 \textperiodcentered\ arm64}};
+  \node[actorDB]      at (\xE,16.18) {TEAM / LESSONS / STAGES\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}3 bảng cấu hình \& nội dung}};
+  \node[actorDB]      at (\xF,16.18) {\texttt{PROGRESS\_TABLE}\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}PK:\texttt{userEmail} \textperiodcentered\ SK:\texttt{itemKey}}};
+
+  % Activation bars
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xD-0.12},8.95) rectangle ({\xD+0.12},12.60);
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xD-0.12},2.15) rectangle ({\xD+0.12}, 5.55);
+
+  % ---------------------------------------------------------------------------
+  % BAND 1: Auth PKCE & Hydrate
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baSageSoft, text=baSage, draw=baSage, line width=0.55pt] at (0.30,15.04)
+    {1. XÁC THỰC OAUTH PKCE \& BOOTSTRAP NHẸ (\texttt{GET /api/progress?scope=bootstrap})};
+
+  \seqMsg{reqSage}{\xA}{\xB}{13.95}{Đăng nhập Google OAuth + PKCE code verifier}{msgLabelBand}
+  \seqMsg{resOk}{\xB}{\xA}{13.05}{Authorization code $\rightarrow$ JWT (\texttt{id\_token}, \texttt{access\_token})}{msgLabelBand}
+  \seqMsg{req}{\xA}{\xC}{12.15}{\texttt{GET /api/me}, \texttt{/lessons}, \texttt{/stages}, \texttt{/progress?scope=bootstrap}}{msgLabelBand}
+  \seqMsg{req}{\xC}{\xD}{11.30}{Forward request + JWT claims (\texttt{email}, \texttt{role})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xD}{\xE}{10.42}{Đọc \texttt{TEAM\_TABLE} (role), \texttt{LESSONS\_TABLE}, \texttt{STAGES\_TABLE} (\texttt{-1, 0, 1..26})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xD}{\xF}{9.52}{2 lệnh \texttt{GetItem}: \texttt{PROFILE} + \texttt{STUDY\_STATE} (không kéo \texttt{DRAFT\#}/\texttt{SUBMISSION\#})}{msgLabelBand}
+  \seqMsg{resOk}{\xF}{\xA}{8.68}{\texttt{200 OK} — Payload ~2--5 KB (\texttt{answeredStudyQIds}/\texttt{VideoQIds} để tính \texttt{\%})}{msgLabelBand}
+
+  \node[noteBox, anchor=north west, text width=7.5cm] at (19.65,15.02)
+    {\textbf{Tiết kiệm ~95\% payload:} Lúc đăng nhập không tải text câu trả lời hay snapshot cũ. Bài nào mở thì lazy-load \texttt{scope=lesson}; Profile mở Suy ngẫm thì gọi \texttt{scope=reflections}.};
+
+  % ---------------------------------------------------------------------------
+  % BAND 2: Offline-first & progressSync (STUDY_STATE + OCC)
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baSlateSoft, text=baSlate, draw=baSlate, line width=0.55pt] at (0.30,7.69)
+    {2. OFFLINE-FIRST: ĐỒNG BỘ \texttt{STUDY\_STATE} (INDEX) \& \texttt{DRAFT\#<lessonId>} (DEBOUNCE 1.2s)};
+
+  \selfCall{req}{\xA}{6.72}{5.92}{Cập nhật Zustand + \texttt{localStorage} (highlight, đáp án, video đã xem)\\debounce \texttt{1.2s} hoặc khi đóng tab (\texttt{pagehide})}
+  \seqMsg{req}{\xA}{\xC}{5.08}{\texttt{PUT /api/progress} (\texttt{STUDY\_STATE} gọn hoặc \texttt{DRAFT\#<lessonId>})}{msgLabelBand}
+  \seqMsg{req}{\xC}{\xD}{4.26}{Invoke Lambda + kiểm tra allowlist \& JWT (\texttt{email})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xD}{\xF}{3.42}{\texttt{UpdateItem} \texttt{SK="STUDY\_STATE"} (index) / \texttt{SK="DRAFT\#<lessonId>"} (text)}{msgLabelBand}
+  \seqMsg{resOk}{\xF}{\xD}{2.55}{\textcolor{baSage}{\textbf{200 OK}} \{ \texttt{version}, \texttt{updatedAt} \} \quad \textit{hoặc} \quad \textcolor{baWarn}{\textbf{409 Conflict}} (lệch \texttt{version})}{msgLabelBand}
+  \seqMsg{res}{\xD}{\xA}{1.68}{Ghi riêng từng bài (\textasciitilde1--2 KB/lần), không ghi đè đáp án bài khác}{msgLabelBand}
+
+  \node[noteBox, anchor=north west, text width=8.2cm] at (18.95,7.67)
+    {\textbf{Lazy-load khi mở bài:} \texttt{StudyPage}/\texttt{VideoPage} gọi \texttt{GET /api/progress?scope=lesson\&lessonId=...} lấy đúng \texttt{DRAFT\#} + \texttt{SUBMISSION\#} của bài đó rồi cache theo phiên.};
+
+  % Footer
+  \draw[baBorder, line width=0.65pt] (0.1,0.72) -- (27.5,0.72);
+  \node[anchor=west, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (0.1,0.44)
+    {Nguồn: \texttt{src/lib/progressSync.ts}, \texttt{lambda/api/index.mjs}, \texttt{template.yaml} \textperiodcentered\ Region: \texttt{ap-southeast-1} \textperiodcentered\ Production: \texttt{https://bibleawake.online}};
+  \node[anchor=east, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (27.5,0.44)
+    {BibleAwake DB Sequence Diagram \textperiodcentered\ Trang 1 / 4};
+\end{tikzpicture}
+
+\newpage
+
+% =============================================================================
+% PAGE 2/4: LEARNER FLOW — SUBMISSION#* & SAFE SIGN OUT
+% =============================================================================
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (0,0) rectangle (27.6,18.9);
+
+  % Header
+  \node[anchor=north west, font=\fontsize{7.2}{8.5}\selectfont\bfseries, text=baAccent] at (0.1,18.84)
+    {BIBLEAWAKE TÂN PHÚ \textperiodcentered\ KIẾN TRÚC DỮ LIỆU \& DYNAMODB \textperiodcentered\ TRANG 2/4};
+  \node[anchor=north west, font=\displayfont\fontsize{18.5}{21}\selectfont\bfseries, text=baInk] at (0.1,18.42)
+    {Luồng Học viên — Nộp bài \texttt{SUBMISSION\#*} \& Đăng xuất an toàn};
+  \node[anchor=north west, font=\fontsize{8.3}{10}\selectfont, text=baMuted] at (0.1,17.64)
+    {Tách riêng bản chụp bài nộp bất biến theo từng khóa \texttt{SUBMISSION\#study|video:<id>} để sẵn sàng chấm tay và tránh phình kích thước \texttt{STUDY\_STATE}.};
+  \draw[baBorder, line width=0.85pt] (0.1,17.16) -- (27.5,17.16);
+  \drawLegend
+
+  % Lifelines (4 actors spaced cleanly)
+  \def\xA{3.2}   % Browser SPA
+  \def\xB{10.5}  % API Gateway
+  \def\xC{17.2}  % Lambda Node 24
+  \def\xD{24.4}  % PROGRESS_TABLE
+
+  \begin{scope}[on background layer]
+    \filldraw[phaseBox] (0.10,8.25) rectangle (27.50,15.20);
+    \filldraw[phaseBox] (0.10,1.10) rectangle (27.50, 7.85);
+    \fill[baAccentSoft, opacity=0.38] ({\xD-0.46},1.10) rectangle ({\xD+0.46},15.20);
+  \end{scope}
+
+  \foreach \x in {\xA,\xB,\xC,\xD}{
+    \draw[lifeline] (\x,15.55) -- (\x,0.98);
+  }
+
+  % Participant headers
+  \node[actorBox]     at (\xA,16.18) {Browser SPA\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}React 19 \textperiodcentered\ Zustand \textperiodcentered\ localStorage}};
+  \node[actorCompute] at (\xB,16.18) {API Gateway\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}HTTP API \textperiodcentered\ JWT Authorizer}};
+  \node[actorCompute] at (\xC,16.18) {Lambda (\texttt{ApiFunction})\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}\texttt{handlePutProgress} \textperiodcentered\ Node 24}};
+  \node[actorDB]      at (\xD,16.18) {\texttt{PROGRESS\_TABLE}\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}PK:\texttt{userEmail} \textperiodcentered\ SK:\texttt{itemKey}}};
+
+  % Activation bars
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xC-0.12},9.05) rectangle ({\xC+0.12},13.45);
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xC-0.12},3.85) rectangle ({\xC+0.12}, 5.65);
+
+  % ---------------------------------------------------------------------------
+  % BAND 1: Immutable SUBMISSION#study|video:<id> & Reset
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baAccentSoft, text=baAccent, draw=baAccent, line width=0.55pt] at (0.30,15.04)
+    {3. NỘP BÀI \& TẠO BẢN CHỤP BẤT BIẾN \texttt{SUBMISSION\#study|video:<id>} (HOẶC ĐẶT LẠI)};
+
+  \seqMsg{reqWarn}{\xA}{\xB}{13.85}{\texttt{PUT /api/progress} \{ \texttt{submissionSnapshot}: \{ \texttt{kind}, \texttt{targetId}, \texttt{answers}, \texttt{summary} \} \}}{msgLabelBand}
+  \seqMsg{req}{\xB}{\xC}{12.92}{Invoke Lambda (\texttt{handlePutProgress})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xC}{\xD}{11.88}{\texttt{PutItem} \texttt{SK="SUBMISSION\#study:<chId>"} hoặc \texttt{"SUBMISSION\#video:<vidId>"}\\(10đ Quan sát \textperiodcentered\ 20đ Suy ngẫm \textperiodcentered\ +5đ thưởng Áp dụng \textperiodcentered\ \texttt{review: \{status:"pending"\}})}{msgLabelBand}
+  \seqMsg{resOk}{\xD}{\xA}{10.80}{\texttt{200 OK} — Ghi item độc lập, không ghi đè lịch sử các bài khác}{msgLabelBand}
+
+  \draw[baBorder, line width=0.65pt, dashed] (0.5,10.22) -- (27.1,10.22);
+
+  \seqMsg{reqWarn}{\xA}{\xC}{9.52}{\textit{Admin / Mod đặt lại bài:} \texttt{PUT /api/progress} \{ \texttt{deleted: true}, \texttt{kind}, \texttt{targetId} \}}{msgLabelBand}
+  \seqMsg{reqWarn}{\xC}{\xD}{8.70}{\texttt{DeleteItem} đúng khóa \texttt{SK="SUBMISSION\#<kind>:<targetId>"} \& cập nhật \texttt{STUDY\_STATE}}{msgLabelBand}
+
+  \node[noteBox, anchor=north west, text width=7.9cm] at (19.25,15.02)
+    {\textbf{Lợi ích thiết kế:} Tránh giới hạn 400KB/item của DynamoDB, giảm chi phí WCU mỗi lần lưu nháp và sẵn sàng cho màn hình chấm tay của Admin/Mod.};
+
+  % ---------------------------------------------------------------------------
+  % BAND 2: Safe Sign Out
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baWarnSoft, text=baWarn, draw=baWarn, line width=0.55pt] at (0.30,7.69)
+    {4. ĐĂNG XUẤT AN TOÀN (FLUSH $\rightarrow$ STOP $\rightarrow$ WIPE LOCAL)};
+
+  \seqMsg{req}{\xA}{\xB}{6.15}{\texttt{flushProgressSyncNow()} $\rightarrow$ gửi nốt \texttt{PUT /api/progress} đang chờ debounce}{msgLabelBand}
+  \seqMsg{req}{\xB}{\xC}{5.15}{Forward lần đồng bộ cuối cùng}{msgLabelBand}
+  \seqMsg{reqAccent}{\xC}{\xD}{4.15}{Ghi bản \texttt{STUDY\_STATE} cuối cùng vào \texttt{PROGRESS\_TABLE}}{msgLabelBand}
+  \seqMsg{resOk}{\xD}{\xA}{3.15}{\texttt{200 OK} (hoặc bỏ qua nếu timeout mạng)}{msgLabelBand}
+  \selfCall{reqWarn}{\xA}{2.38}{1.52}{\texttt{stopProgressSync()} $\rightarrow$ xóa JWT Cognito\\\& reset sạch Zustand + \texttt{localStorage} (tránh rò rỉ dữ liệu người dùng cũ)}
+
+  % Footer
+  \draw[baBorder, line width=0.65pt] (0.1,0.72) -- (27.5,0.72);
+  \node[anchor=west, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (0.1,0.44)
+    {Nguồn: \texttt{src/lib/progressSync.ts}, \texttt{src/stores/useAppStore.ts}, \texttt{lambda/api/index.mjs} \textperiodcentered\ \texttt{PAY\_PER\_REQUEST} \textperiodcentered\ PITR bật};
+  \node[anchor=east, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (27.5,0.44)
+    {BibleAwake DB Sequence Diagram \textperiodcentered\ Trang 2 / 4};
+\end{tikzpicture}
+
+\newpage
+
+% =============================================================================
+% PAGE 3/4: ADMIN / MOD — AUTO-SEED 78 LESSONS & 4-TAB AUTHORING (OCC)
+% =============================================================================
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (0,0) rectangle (27.6,18.9);
+
+  % Header
+  \node[anchor=north west, font=\fontsize{7.2}{8.5}\selectfont\bfseries, text=baAccent] at (0.1,18.84)
+    {BIBLEAWAKE TÂN PHÚ \textperiodcentered\ KIẾN TRÚC DỮ LIỆU \& DYNAMODB \textperiodcentered\ TRANG 3/4};
+  \node[anchor=north west, font=\displayfont\fontsize{18.5}{21}\selectfont\bfseries, text=baInk] at (0.1,18.42)
+    {Luồng Admin / Mod — Auto-seed 78 bài gốc \& Soạn bài (OCC)};
+  \node[anchor=north west, font=\fontsize{8.3}{10}\selectfont, text=baMuted] at (0.1,17.64)
+    {Đồng bộ thật toàn bộ 78 bài học gốc cùng bài tự tạo lên \texttt{LESSONS\_TABLE} và bảo vệ khi nhiều Admin/Mod chỉnh sửa đồng thời qua \texttt{expectedVersion}.};
+  \draw[baBorder, line width=0.85pt] (0.1,17.16) -- (27.5,17.16);
+  \drawLegend
+
+  % Lifelines (4 actors spaced cleanly)
+  \def\xA{3.2}   % Admin / Mod SPA
+  \def\xB{10.5}  % API Gateway
+  \def\xC{17.2}  % Lambda Node 24
+  \def\xD{24.4}  % LESSONS_TABLE
+
+  \begin{scope}[on background layer]
+    \filldraw[phaseBox] (0.10,8.25) rectangle (27.50,15.20);
+    \filldraw[phaseBox] (0.10,1.10) rectangle (27.50, 7.85);
+    \fill[baAccentSoft, opacity=0.38] ({\xD-0.46},1.10) rectangle ({\xD+0.46},15.20);
+  \end{scope}
+
+  \foreach \x in {\xA,\xB,\xC,\xD}{
+    \draw[lifeline] (\x,15.55) -- (\x,0.98);
+  }
+
+  % Participant headers
+  \node[actorBox]     at (\xA,16.18) {Admin / Mod SPA\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}\texttt{AdminPage} \textperiodcentered\ Soạn 4 tab}};
+  \node[actorCompute] at (\xB,16.18) {API Gateway\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}HTTP API \textperiodcentered\ JWT Authorizer}};
+  \node[actorCompute] at (\xC,16.18) {Lambda (\texttt{ApiFunction})\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}RBAC + OCC + Validation}};
+  \node[actorDB]      at (\xD,16.18) {\texttt{LESSONS\_TABLE}\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}PK:\texttt{id} \textperiodcentered\ GSI:\texttt{OwnerEmailIndex}}};
+
+  % Activation bars
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xC-0.12},9.05) rectangle ({\xC+0.12},13.45);
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xC-0.12},1.95) rectangle ({\xC+0.12}, 6.10);
+
+  % ---------------------------------------------------------------------------
+  % BAND 1: Auto-seed 78 base lessons
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baSageSoft, text=baSage, draw=baSage, line width=0.55pt] at (0.30,15.04)
+    {1. TỰ ĐỘNG KHỞI TẠO 78 BÀI GỐC (IDEMPOTENT AUTO-SEED — CHỈ ADMIN)};
+
+  \seqMsg{req}{\xA}{\xB}{13.65}{Mở \texttt{AdminPage} (\texttt{role="admin"}): \texttt{POST /api/admin/lessons/seed} \{ \texttt{lessons[78]} \}}{msgLabelBand}
+  \seqMsg{req}{\xB}{\xC}{12.60}{Forward + verify JWT (\texttt{role === "admin"})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xC}{\xD}{11.45}{\texttt{PutCommand} từng bài với \texttt{ConditionExpression: "attribute\_not\_exists(id)"}\\(an toàn tuyệt đối — không bao giờ ghi đè bài đã chỉnh sửa)}{msgLabelBand}
+  \seqMsg{resOk}{\xD}{\xC}{10.22}{Trả số bài mới tạo (\texttt{seeded}) \& số bài đã tồn tại bỏ qua (\texttt{skipped})}{msgLabelBand}
+  \seqMsg{res}{\xC}{\xA}{9.20}{\texttt{200 OK} \{ \texttt{seeded}, \texttt{skipped} \} $\rightarrow$ hydrate \texttt{customLessons} về store}{msgLabelBand}
+
+  % ---------------------------------------------------------------------------
+  % BAND 2: 4-tab Authoring & OCC
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baSlateSoft, text=baSlate, draw=baSlate, line width=0.55pt] at (0.30,7.69)
+    {2. SOẠN BÀI 4 TAB (\texttt{Quan sát} / \texttt{Suy ngẫm} / \texttt{Áp dụng} / \texttt{Kết bài}) \& OCC \texttt{expectedVersion}};
+
+  \seqMsg{req}{\xA}{\xB}{6.42}{\texttt{PUT /api/lessons/\{id\}} \{ \texttt{patch}, \texttt{expectedVersion} \}\\(\textit{hoặc} \texttt{DELETE /api/lessons/\{id\}} chỉ Admin)}{msgLabelBand}
+  \seqMsg{req}{\xB}{\xC}{5.40}{Invoke Lambda \textperiodcentered\ kiểm tra RBAC (\texttt{canEditVideo}, \texttt{canEditQuestions}, \texttt{canAddLessons})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xC}{\xD}{4.40}{\texttt{UpdateCommand} với \texttt{ConditionExpression: "version = :expected"} $\rightarrow$ \texttt{SET version = version + 1}}{msgLabelBand}
+  \seqMsg{resOk}{\xD}{\xC}{3.40}{\textcolor{baSage}{\textbf{200 OK}}: trả bản ghi mới (\texttt{version + 1}, ISO \texttt{updatedAt})}{msgLabelBand}
+  \seqMsg{resWarn}{\xD}{\xC}{2.52}{\textcolor{baWarn}{\textbf{409 Conflict}} (\texttt{ConditionalCheckFailed}): 2 người soạn cùng lúc bị lệch \texttt{version}}{msgLabelBand}
+  \seqMsg{res}{\xC}{\xA}{1.62}{\texttt{409} $\rightarrow$ giữ nguyên bản nháp cục bộ (\texttt{pendingPatchRef}) \& báo tải lại trước khi lưu đè}{msgLabelBand}
+
+  % Footer
+  \draw[baBorder, line width=0.65pt] (0.1,0.72) -- (27.5,0.72);
+  \node[anchor=west, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (0.1,0.44)
+    {Cơ chế chống race condition: DynamoDB \texttt{ConditionExpression} (\texttt{attribute\_not\_exists(id)} \& \texttt{version = :expected}) \textperiodcentered\ \texttt{DeletionPolicy: Retain}};
+  \node[anchor=east, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (27.5,0.44)
+    {BibleAwake DB Sequence Diagram \textperiodcentered\ Trang 3 / 4};
+\end{tikzpicture}
+
+\newpage
+
+% =============================================================================
+% PAGE 4/4: ADMIN / MOD — STAGE SCHEDULE, S3 ETAG & LEARNER MANAGEMENT
+% =============================================================================
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (0,0) rectangle (27.6,18.9);
+
+  % Header
+  \node[anchor=north west, font=\fontsize{7.2}{8.5}\selectfont\bfseries, text=baAccent] at (0.1,18.84)
+    {BIBLEAWAKE TÂN PHÚ \textperiodcentered\ KIẾN TRÚC DỮ LIỆU \& DYNAMODB \textperiodcentered\ TRANG 4/4};
+  \node[anchor=north west, font=\displayfont\fontsize{18.5}{21}\selectfont\bfseries, text=baInk] at (0.1,18.42)
+    {Luồng Admin / Mod — Lịch chặng, SEO S3 \& Quản lý học viên};
+  \node[anchor=north west, font=\fontsize{8.3}{10}\selectfont, text=baMuted] at (0.1,17.64)
+    {Cập nhật lịch chặng T2--T7, đồng bộ meta \texttt{index.html} trên S3 bằng \texttt{IfMatch: ETag}, đọc danh sách gọn bằng \texttt{ProjectionExpression} và xóa học viên 2 bước.};
+  \draw[baBorder, line width=0.85pt] (0.1,17.16) -- (27.5,17.16);
+  \drawLegend
+
+  % Lifelines (5 actors spaced cleanly)
+  \def\xA{2.4}   % Admin / Mod SPA
+  \def\xB{8.0}   % API Gateway
+  \def\xC{13.6}  % Lambda Node 24
+  \def\xD{19.4}  % STAGES / TEAM / PROGRESS
+  \def\xE{25.1}  % S3 / CloudFront / Cognito
+
+  \begin{scope}[on background layer]
+    \filldraw[phaseBox] (0.10,8.25) rectangle (27.50,15.20);
+    \filldraw[phaseBox] (0.10,1.10) rectangle (27.50, 7.85);
+    \fill[baAccentSoft, opacity=0.38] ({\xD-0.46},1.10) rectangle ({\xD+0.46},15.20);
+  \end{scope}
+
+  \foreach \x in {\xA,\xB,\xC,\xD,\xE}{
+    \draw[lifeline] (\x,15.55) -- (\x,0.98);
+  }
+
+  % Participant headers
+  \node[actorBox]     at (\xA,16.18) {Admin / Mod SPA\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}\texttt{AdminPage} \textperiodcentered\ Quản trị}};
+  \node[actorCompute] at (\xB,16.18) {API Gateway\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}HTTP API \textperiodcentered\ JWT Authorizer}};
+  \node[actorCompute] at (\xC,16.18) {Lambda (\texttt{ApiFunction})\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}RBAC + S3 Meta + Cleanup}};
+  \node[actorDB]      at (\xD,16.18) {\texttt{STAGES} / \texttt{TEAM} / \texttt{PROGRESS}\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}DynamoDB \textperiodcentered\ 3 bảng còn lại}};
+  \node[actorAuth]    at (\xE,16.18) {S3 / CloudFront / Cognito\\{\normalfont\fontsize{6.9}{8.2}\selectfont\color{baMuted}Static SPA \textperiodcentered\ User Pool}};
+
+  % Activation bars
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xC-0.12},9.05) rectangle ({\xC+0.12},13.45);
+  \fill[baSlateSoft, draw=baSlate, line width=0.55pt] ({\xC-0.12},1.75) rectangle ({\xC+0.12}, 6.10);
+
+  % ---------------------------------------------------------------------------
+  % BAND 1: Stage schedule & syncIndexHtmlMeta
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baAccentSoft, text=baAccent, draw=baAccent, line width=0.55pt] at (0.30,15.04)
+    {3. LỊCH CHẶNG T2--T7, CẤU HÌNH TRANG CHỦ \& \texttt{syncIndexHtmlMeta} (S3 \texttt{IfMatch: ETag})};
+
+  \seqMsg{req}{\xA}{\xB}{13.68}{\texttt{PUT /api/stages/\{stage\}} (\texttt{startDate/endDate})\\\textit{hoặc} \texttt{PUT /api/admin/site/landing}}{msgLabelBand}
+  \seqMsg{req}{\xB}{\xC}{12.70}{Forward + verify quyền \texttt{admin} / \texttt{canEditInfoAndSchedule}}{msgLabelBand}
+  \seqMsg{reqAccent}{\xC}{\xD}{11.72}{\texttt{UpdateCommand} \texttt{STAGES\_TABLE}: \texttt{1..26} (lịch), \texttt{0} (Landing), \texttt{-1} (Nhóm A--D)}{msgLabelBand}
+  \seqMsg{reqSage}{\xC}{\xE}{10.52}{\texttt{syncIndexHtmlMeta}: S3 \texttt{GetObject(index.html)} $\rightarrow$ thay title/OG bằng callback an toàn \texttt{\$}\\$\rightarrow$ S3 \texttt{PutObject(IfMatch: ETag)} chống race condition}{msgLabelBand}
+  \seqMsg{reqSage}{\xC}{\xE}{9.22}{CloudFront \texttt{CreateInvalidation("/index.html", CallerReference: uuid)}}{msgLabelBand}
+
+  % ---------------------------------------------------------------------------
+  % BAND 2: Learner Management & Cascading Delete
+  % ---------------------------------------------------------------------------
+  \node[phaseTag, fill=baWarnSoft, text=baWarn, draw=baWarn, line width=0.55pt] at (0.30,7.69)
+    {4. XEM DANH SÁCH HỌC VIÊN (\texttt{ProjectionExpression}) \& XÓA HỌC VIÊN AN TOÀN};
+
+  \seqMsg{req}{\xA}{\xB}{6.35}{\texttt{GET /api/learners} (Admin hoặc Mod có \texttt{canViewLearners})}{msgLabelBand}
+  \seqMsg{reqAccent}{\xC}{\xD}{5.40}{\texttt{Scan} \texttt{PROGRESS\_TABLE} với \texttt{ProjectionExpression} gọn (không kéo full snapshot)}{msgLabelBand}
+  \seqMsg{resOk}{\xD}{\xA}{4.45}{\texttt{200 OK} — Trả danh sách học viên, nhóm sinh hoạt \& tóm tắt tiến độ}{msgLabelBand}
+  \seqMsg{reqWarn}{\xA}{\xC}{3.48}{\texttt{DELETE /api/learners/\{email\}} (chỉ Admin — xóa tài khoản vĩnh viễn)}{msgLabelBand}
+  \seqMsg{reqWarn}{\xC}{\xE}{2.58}{\textbf{Bước 1:} Cognito \texttt{AdminDeleteUser(email)} (nếu lỗi dừng ngay, giữ DB nhất quán)}{msgLabelBand}
+  \seqMsg{reqWarn}{\xC}{\xD}{1.68}{\textbf{Bước 2:} \texttt{Query} + \texttt{BatchWrite(Delete)} toàn bộ \texttt{PROFILE}, \texttt{STUDY\_STATE}, \texttt{SUBMISSION\#*}}{msgLabelBand}
+
+  % Footer
+  \draw[baBorder, line width=0.65pt] (0.1,0.72) -- (27.5,0.72);
+  \node[anchor=west, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (0.1,0.44)
+    {Bảo vệ đồng thời: DynamoDB \texttt{ConditionExpression} \textperiodcentered\ S3 \texttt{IfMatch: ETag} \textperiodcentered\ PITR bật trên cả 4 bảng \textperiodcentered\ Production: \texttt{https://bibleawake.online}};
+  \node[anchor=east, font=\fontsize{6.9}{8}\selectfont, text=baMuted] at (27.5,0.44)
+    {BibleAwake DB Sequence Diagram \textperiodcentered\ Trang 4 / 4};
+\end{tikzpicture}
+
+\end{document}

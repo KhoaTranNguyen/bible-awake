@@ -4,22 +4,22 @@ import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext';
 import { RequireAuth, RequireStaff } from './components/RouteGuard';
 import { LandingPage } from './pages/LandingPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { StudyPage } from './pages/StudyPage';
 import { VideoPage } from './pages/VideoPage';
+import { EndingPage } from './pages/EndingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RewindPage } from './pages/RewindPage';
 import { AdminPage } from './pages/AdminPage';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { useAppStore } from './store/useAppStore';
+import { LearnerPreviewBanner } from './components/LearnerPreviewBanner';
 
 export default function App() {
-  const theme = useAppStore((s) => s.theme);
-
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    document.documentElement.setAttribute('data-theme', 'light');
+  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -27,6 +27,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route
               path="/roadmap"
@@ -49,6 +50,14 @@ export default function App() {
               element={
                 <RequireAuth>
                   <VideoPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/ending"
+              element={
+                <RequireAuth>
+                  <EndingPage />
                 </RequireAuth>
               }
             />
@@ -78,6 +87,7 @@ export default function App() {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <LearnerPreviewBanner />
           <MobileBottomNav />
         </BrowserRouter>
       </AuthProvider>

@@ -2,6 +2,7 @@ import type { BibleChapter } from '../types';
 
 function normalizeBookName(value: string): string {
   return value
+    .replace(/[đĐ]/g, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase()

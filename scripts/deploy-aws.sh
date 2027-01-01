@@ -15,12 +15,12 @@ AWS_PROFILE="${AWS_PROFILE:-bible-awake}"
 AWS_REGION="${AWS_REGION:-ap-southeast-1}"
 STACK_NAME="${STACK_NAME:-bible-awake-prod}"
 ENVIRONMENT="${ENVIRONMENT:-prod}"
-INITIAL_ADMIN_EMAIL="${INITIAL_ADMIN_EMAIL:-bibleawake@gmail.com}"
+INITIAL_ADMIN_EMAIL="${INITIAL_ADMIN_EMAIL:-bibleawake.tanphu@gmail.com}"
 COGNITO_DOMAIN_PREFIX="${COGNITO_DOMAIN_PREFIX:-bible-awake-auth}"
 
-WEB_BUCKET="${WEB_BUCKET:-bible-awake-prod-webbucket-shuwrupuyy9t}"
-SUBTITLES_BUCKET="${SUBTITLES_BUCKET:-bible-awake-prod-subtitlesbucket-q7uybxdtt0t9}"
-DISTRIBUTION_ID="${DISTRIBUTION_ID:-EP9EGNA4SAV7T}"
+WEB_BUCKET="${WEB_BUCKET:-}"
+SUBTITLES_BUCKET="${SUBTITLES_BUCKET:-}"
+DISTRIBUTION_ID="${DISTRIBUTION_ID:-}"
 
 DEPLOY_BACKEND=true
 DEPLOY_FRONTEND=true
@@ -78,6 +78,27 @@ if [ "$DEPLOY_BACKEND" = true ]; then
 fi
 
 if [ "$DEPLOY_FRONTEND" = true ]; then
+  if [ -z "$WEB_BUCKET" ] || [ -z "$SUBTITLES_BUCKET" ] || [ -z "$DISTRIBUTION_ID" ]; then
+    echo "==> Resolving stack outputs for $STACK_NAME ($AWS_REGION)"
+    STACK_OUTPUTS="$(aws cloudformation describe-stacks \
+      --profile "$AWS_PROFILE" \
+      --region "$AWS_REGION" \
+      --stack-name "$STACK_NAME" \
+      --query "Stacks[0].Outputs" \
+      --output json)"
+    get_output() {
+      python3 -c "import json,sys; outs=json.load(sys.stdin); print(next((o['OutputValue'] for o in outs if o['OutputKey']==sys.argv[1]), ''))" "$1" <<< "$STACK_OUTPUTS"
+    }
+    WEB_BUCKET="${WEB_BUCKET:-$(get_output WebBucketName)}"
+    SUBTITLES_BUCKET="${SUBTITLES_BUCKET:-$(get_output SubtitlesBucketName)}"
+    DISTRIBUTION_ID="${DISTRIBUTION_ID:-$(get_output DistributionId)}"
+  fi
+
+  if [ -z "$WEB_BUCKET" ] || [ -z "$SUBTITLES_BUCKET" ] || [ -z "$DISTRIBUTION_ID" ]; then
+    echo "Failed to resolve WebBucketName / SubtitlesBucketName / DistributionId from stack $STACK_NAME." >&2
+    exit 1
+  fi
+
   echo "==> npm run build"
   npm run build
 
@@ -85,13 +106,16 @@ if [ "$DEPLOY_FRONTEND" = true ]; then
   aws s3 sync dist/ "s3://$WEB_BUCKET/" \
     --profile "$AWS_PROFILE" \
     --region "$AWS_REGION" \
+    --exclude ".tmp-*" \
+    --exclude "data/subtitles/.tmp-*" \
     --delete
 
   if [ -d public/data/subtitles ]; then
     echo "==> sync public/data/subtitles/ -> s3://$SUBTITLES_BUCKET/data/subtitles/"
     aws s3 sync public/data/subtitles/ "s3://$SUBTITLES_BUCKET/data/subtitles/" \
       --profile "$AWS_PROFILE" \
-      --region "$AWS_REGION"
+      --region "$AWS_REGION" \
+      --exclude ".tmp-*"
   fi
 
   echo "==> invalidate CloudFront ($DISTRIBUTION_ID)"

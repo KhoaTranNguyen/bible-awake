@@ -2,26 +2,50 @@ import { readManifest, resolveVideo, scanChannel } from './videoResolver.mjs';
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
+    let settled = false;
     let raw = '';
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
     req.on('data', (chunk) => {
+      if (settled) return;
       raw += chunk;
       if (raw.length > 64 * 1024) {
-        reject(new Error('Request body quá lớn.'));
+        fail(new Error('Request body quá lớn.'));
+        req.destroy();
       }
     });
     req.on('end', () => {
+      if (settled) return;
       if (!raw.trim()) {
+        settled = true;
         resolve({});
         return;
       }
       try {
+        settled = true;
         resolve(JSON.parse(raw));
       } catch {
-        reject(new Error('JSON không hợp lệ.'));
+        fail(new Error('JSON không hợp lệ.'));
       }
     });
-    req.on('error', reject);
+    req.on('error', fail);
   });
+}
+
+function isAllowedDevPost(req) {
+  const ct = String(req.headers['content-type'] || '').toLowerCase();
+  if (!ct.includes('application/json')) return false;
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    const parsed = new URL(String(origin));
+    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
 }
 
 function sendJson(res, status, payload) {
@@ -54,6 +78,10 @@ export function viteVideoApiPlugin() {
         }
 
         if (req.method === 'POST' && urlPath === '/api/videos/resolve') {
+          if (!isAllowedDevPost(req)) {
+            sendJson(res, 403, { error: 'Forbidden: expected local JSON request.' });
+            return;
+          }
           try {
             const body = await readJsonBody(req);
             const target = body.youtubeUrl || body.url || body.youtubeId;
@@ -61,7 +89,7 @@ export function viteVideoApiPlugin() {
               downloadSubtitles: body.downloadSubtitles !== false,
               allowAutoFallback: body.allowAutoFallback !== false,
             });
-            sendJson(res, 200, result);
+            sendJson(res, 200, { ...result, vttPath: result.vttUrl });
           } catch (err) {
             sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
           }
@@ -69,6 +97,10 @@ export function viteVideoApiPlugin() {
         }
 
         if (req.method === 'POST' && urlPath === '/api/videos/scan') {
+          if (!isAllowedDevPost(req)) {
+            sendJson(res, 403, { error: 'Forbidden: expected local JSON request.' });
+            return;
+          }
           try {
             const body = await readJsonBody(req);
             const result = await scanChannel(body.channelUrl || body.url, {

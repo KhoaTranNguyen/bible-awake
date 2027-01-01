@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Bookmark, Check, Layers, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Check, Layers, Lock, Sparkles, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
 import { BIBLE_CHAPTERS, ROADMAP_LESSONS, STUDY_QUESTIONS } from '../data/seedData';
 import { useAppStore } from '../store/useAppStore';
-import { isQuestionAnswered } from '../lib/progress';
+import { useAuth } from '../context/AuthContext';
+import {
+  useAdminStore,
+  getAllMergedLessons,
+  getEffectiveStudyQuestions,
+} from '../store/useAdminStore';
+import {
+  canBypassLessonLock,
+  getCurriculumLessonProgress,
+  isQuestionAnswered,
+  type LessonViewerContext,
+} from '../lib/progress';
 
 interface SnippetItem {
   chapterId: string;
@@ -17,9 +28,9 @@ interface SnippetItem {
 }
 
 const FALLBACK_VERSES: Record<string, number> = {
-  'rom-10': 9,
-  'heb-13': 8,
-  '1co-13': 13,
+  'rom-6': 4,
+  'heb-8': 10,
+  '1co-6': 19,
 };
 
 const THREAD_LINKS = [
@@ -27,28 +38,111 @@ const THREAD_LINKS = [
     from: 'Địa Vị Mới',
     to: 'Giao Ước Mới',
     insight:
-      'Được xưng công bình không bởi công đức (Rô-ma 10) → nên ta bước vào Giao Ước với lòng bình an, không còn run sợ (Hê-bơ-rơ 13).',
+      'Được xưng công bình không bởi công đức (Rô-ma 6) → nên ta bước vào Giao Ước với lòng bình an, không còn run sợ (Hê-bơ-rơ 8).',
   },
   {
     from: 'Giao Ước Mới',
     to: 'Sống Đổi Mới',
     insight:
-      'Sống trong Giao Ước ân điển và sự bất biến của Đấng Christ → ta mới thật sự có sức yêu thương bền lâu (I Cô-rinh-tô 13).',
+      'Sống trong Giao Ước ân điển và sự bất biến của Đấng Christ → ta mới thật sự có sức yêu thương bền lâu (I Cô-rinh-tô 6).',
   },
 ];
 
 export function RewindPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const stageParam = Number(searchParams.get('stage'));
+  const stage = Number.isFinite(stageParam) && stageParam > 0 ? stageParam : 1;
+  const rwOverride = useAdminStore((s) => s.rewindOverrides[stage]);
+  const overrides = useAdminStore((s) => s.overrides);
+  const customLessons = useAdminStore((s) => s.customLessons);
+  const ownerGroupEmails = useAdminStore((s) => s.ownerGroupEmails);
+  const mergedLessons = useMemo(
+    () => getAllMergedLessons(overrides, customLessons, ownerGroupEmails),
+    [overrides, customLessons, ownerGroupEmails],
+  );
+  const stageLessons = useMemo(
+    () => mergedLessons.filter((l) => l.stage === stage),
+    [mergedLessons, stage],
+  );
+  const stageJourneyLabel = useMemo(() => {
+    if (stageLessons.length > 0) return stageLessons.map((l) => l.topic).join(' → ');
+    return 'Địa Vị Mới → Giao Ước Mới → Sống Đổi Mới';
+  }, [stageLessons]);
+  const threadStepLabels = useMemo(() => {
+    if (stageLessons.length > 0) {
+      return stageLessons.map((l) => (l.passageRef ? `${l.topic} · ${l.passageRef}` : `${l.topic} · ${l.book}`));
+    }
+    return [
+      'Địa Vị Mới · Rô-ma 6',
+      'Giao Ước Mới · Hê-bơ-rơ 8',
+      'Sống Đổi Mới · I Cô-rinh-tô 6',
+    ];
+  }, [stageLessons]);
+  const rewindSubtitle = rwOverride?.subtitle?.trim() || 'Ba bước đi, một sợi chỉ';
+  const threadLinks = [
+    {
+      from: stageLessons[0]?.topic || THREAD_LINKS[0].from,
+      to: stageLessons[1]?.topic || THREAD_LINKS[0].to,
+      insight: rwOverride?.threadInsight1?.trim() || THREAD_LINKS[0].insight,
+    },
+    {
+      from: stageLessons[1]?.topic || THREAD_LINKS[1].from,
+      to: stageLessons[2]?.topic || THREAD_LINKS[1].to,
+      insight: rwOverride?.threadInsight2?.trim() || THREAD_LINKS[1].insight,
+    },
+  ];
+  const auth = useAuth();
   const {
     profile,
     highlights,
     answers,
+    videoAnswers,
+    completedVideoIds,
     rewindCompleted,
     rewindAnchor,
+    completedRewindStages,
+    rewindAnchorsByStage,
     completeRewind,
   } = useAppStore();
 
-  const isRepeatVisit = Boolean(rewindCompleted && rewindAnchor);
+  const viewer: LessonViewerContext = useMemo(
+    () => ({
+      role:
+        (auth.role === 'admin' || auth.role === 'mod') && auth.adminPreviewAsLearner
+          ? 'learner'
+          : auth.role,
+      name: auth.name,
+      email: auth.email,
+      ownerGroupEmails,
+    }),
+    [auth.role, auth.adminPreviewAsLearner, auth.name, auth.email, ownerGroupEmails],
+  );
+
+  const isStageUnlocked = useMemo(() => {
+    if (stageLessons.length === 0) return false;
+    return stageLessons.every(
+      (lesson) =>
+        canBypassLessonLock(lesson, viewer) ||
+        getCurriculumLessonProgress(
+          lesson,
+          answers,
+          completedVideoIds,
+          undefined,
+          viewer,
+          overrides,
+          mergedLessons,
+          videoAnswers,
+        ).completed,
+    );
+  }, [stageLessons, viewer, answers, completedVideoIds, overrides, mergedLessons, videoAnswers]);
+
+  const stageRewindCompleted =
+    completedRewindStages.includes(stage) || (stage === 1 && rewindCompleted);
+  const stageRewindAnchor =
+    rewindAnchorsByStage[stage] ?? (stage === 1 ? rewindAnchor : null);
+
+  const isRepeatVisit = Boolean(stageRewindCompleted && stageRewindAnchor);
   const [viewMode, setViewMode] = useState<'summary' | 'deck'>(
     isRepeatVisit ? 'summary' : 'deck',
   );
@@ -58,8 +152,18 @@ export function RewindPage() {
     isRepeatVisit,
   ]);
   const [pickedChapterId, setPickedChapterId] = useState<string | null>(
-    rewindAnchor?.chapterId ?? null,
+    stageRewindAnchor?.chapterId ?? null,
   );
+
+  // Sync per-stage state when navigating between ?stage=N
+  useEffect(() => {
+    const done = completedRewindStages.includes(stage) || (stage === 1 && rewindCompleted);
+    const anchor = rewindAnchorsByStage[stage] ?? (stage === 1 ? rewindAnchor : null);
+    setViewMode(done && anchor ? 'summary' : 'deck');
+    setStep(0);
+    setWoven([Boolean(done && anchor), Boolean(done && anchor)]);
+    setPickedChapterId(anchor?.chapterId ?? null);
+  }, [stage, completedRewindStages, rewindAnchorsByStage, rewindCompleted, rewindAnchor]);
 
   // Escape hatch: pressing Esc from any step/mode exits cleanly to Roadmap
   useEffect(() => {
@@ -74,48 +178,97 @@ export function RewindPage() {
 
   // Pull full personalized snippets (citation -> highlight -> curated fallback), no mid-sentence truncation
   const snippets: SnippetItem[] = useMemo(() => {
-    return ROADMAP_LESSONS.map((lesson) => {
-      const ch = BIBLE_CHAPTERS.find((c) => c.id === lesson.chapterId);
-      const chapterQs = STUDY_QUESTIONS.filter((q) => q.chapterId === lesson.chapterId);
-      const userCitation = chapterQs
-        .flatMap((q) => answers[q.id]?.citations ?? [])
-        .find((c) => c.chapterId === lesson.chapterId);
+    if (stage === 1 || stageLessons.length === 0) {
+      return ROADMAP_LESSONS.map((lesson) => {
+        const ch = BIBLE_CHAPTERS.find((c) => c.id === lesson.chapterId);
+        const merged = stageLessons.find((l) => l.chapterId === lesson.chapterId);
+        const chapterQs = getEffectiveStudyQuestions(lesson.chapterId, merged?.id, overrides);
+        const userCitation = chapterQs
+          .flatMap((q) => answers[q.id]?.citations ?? [])
+          .find((c) => c.chapterId === lesson.chapterId);
 
-      if (userCitation) {
+        if (userCitation) {
+          return {
+            chapterId: lesson.chapterId,
+            lessonTitle: lesson.title,
+            refLabel: `${userCitation.book} ${userCitation.chapter}:${userCitation.verse}`,
+            text: userCitation.text,
+            source: 'citation' as const,
+          };
+        }
+
+        const highlightedVerse = ch?.verses.find((v) => highlights[`${ch.id}:${v.verse}`]);
+        if (ch && highlightedVerse) {
+          return {
+            chapterId: ch.id,
+            lessonTitle: lesson.title,
+            refLabel: `${ch.book} ${ch.chapter}:${highlightedVerse.verse}`,
+            text: highlightedVerse.vi,
+            source: 'highlight' as const,
+          };
+        }
+
+        const fallbackNum = FALLBACK_VERSES[lesson.chapterId] ?? ch?.verses[0]?.verse ?? 1;
+        const fallbackVerse = ch?.verses.find((v) => v.verse === fallbackNum) ?? ch?.verses[0];
         return {
           chapterId: lesson.chapterId,
           lessonTitle: lesson.title,
+          refLabel:
+            ch && fallbackVerse
+              ? `${ch.book} ${ch.chapter}:${fallbackVerse.verse}`
+              : lesson.subtitle,
+          text: fallbackVerse?.vi ?? '',
+          source: 'curated' as const,
+        };
+      });
+    }
+
+    return stageLessons.map((lesson) => {
+      const ch = lesson.chapterId
+        ? BIBLE_CHAPTERS.find((c) => c.id === lesson.chapterId)
+        : undefined;
+      const chapterId = lesson.chapterId || lesson.id;
+      const chapterQs = lesson.chapterId
+        ? getEffectiveStudyQuestions(lesson.chapterId, lesson.id, overrides)
+        : [];
+      const userCitation = chapterQs
+        .flatMap((q) => answers[q.id]?.citations ?? [])
+        .find((c) => c.chapterId === chapterId);
+      if (userCitation) {
+        return {
+          chapterId,
+          lessonTitle: lesson.topic,
           refLabel: `${userCitation.book} ${userCitation.chapter}:${userCitation.verse}`,
           text: userCitation.text,
           source: 'citation' as const,
         };
       }
-
       const highlightedVerse = ch?.verses.find((v) => highlights[`${ch.id}:${v.verse}`]);
       if (ch && highlightedVerse) {
         return {
           chapterId: ch.id,
-          lessonTitle: lesson.title,
+          lessonTitle: lesson.topic,
           refLabel: `${ch.book} ${ch.chapter}:${highlightedVerse.verse}`,
           text: highlightedVerse.vi,
           source: 'highlight' as const,
         };
       }
-
-      const fallbackNum = FALLBACK_VERSES[lesson.chapterId] ?? ch?.verses[0]?.verse ?? 1;
-      const fallbackVerse = ch?.verses.find((v) => v.verse === fallbackNum) ?? ch?.verses[0];
+      const fallbackVerse = ch?.verses[0];
       return {
-        chapterId: lesson.chapterId,
-        lessonTitle: lesson.title,
+        chapterId,
+        lessonTitle: lesson.topic,
         refLabel:
-          ch && fallbackVerse
-            ? `${ch.book} ${ch.chapter}:${fallbackVerse.verse}`
-            : lesson.subtitle,
-        text: fallbackVerse?.vi ?? '',
+          rwOverride?.fallbackAnchorRef?.trim() ||
+          lesson.passageRef ||
+          `${lesson.book} · ${lesson.principleCode}`,
+        text:
+          rwOverride?.fallbackAnchorText?.trim() ||
+          fallbackVerse?.vi ||
+          `${lesson.topic} — ${lesson.book}`,
         source: 'curated' as const,
       };
     });
-  }, [answers, highlights]);
+  }, [stage, stageLessons, answers, highlights, rwOverride, overrides]);
 
   const highlightCount = Object.values(highlights).filter(Boolean).length;
   const citationCount = Object.values(answers).reduce(
@@ -128,17 +281,17 @@ export function RewindPage() {
 
   const pickedSnippet =
     snippets.find((s) => s.chapterId === pickedChapterId) ??
-    (rewindAnchor
+    (stageRewindAnchor
       ? {
-          chapterId: rewindAnchor.chapterId,
+          chapterId: stageRewindAnchor.chapterId,
           lessonTitle: 'Câu neo',
-          refLabel: rewindAnchor.refLabel,
-          text: rewindAnchor.text,
+          refLabel: stageRewindAnchor.refLabel,
+          text: stageRewindAnchor.text,
           source: 'highlight' as const,
         }
       : snippets[0]);
 
-  const canAdvance = rewindCompleted
+  const canAdvance = stageRewindCompleted
     ? true
     : step === 2
       ? woven[0] && woven[1]
@@ -147,11 +300,17 @@ export function RewindPage() {
         : true;
 
   const handleSaveAndFinish = () => {
-    completeRewind({
-      chapterId: pickedSnippet.chapterId,
-      refLabel: pickedSnippet.refLabel,
-      text: pickedSnippet.text,
-    });
+    if (!isStageUnlocked && !stageRewindCompleted) return;
+    if (pickedSnippet) {
+      completeRewind(
+        {
+          chapterId: pickedSnippet.chapterId,
+          refLabel: pickedSnippet.refLabel,
+          text: pickedSnippet.text,
+        },
+        stage,
+      );
+    }
     navigate('/roadmap');
   };
 
@@ -162,7 +321,7 @@ export function RewindPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+    <div className="min-h-dvh flex flex-col" style={{ backgroundColor: 'var(--bg-canvas)' }}>
       <TopNav
         rightSlot={
           <div className="flex items-center gap-2">
@@ -190,9 +349,39 @@ export function RewindPage() {
         }
       />
 
-      <main className="flex-1 w-full max-w-[600px] mx-auto px-4 sm:px-6 py-7 sm:py-10 pb-24 flex flex-col justify-center">
-        {/* REPEAT VISIT: 1-Screen Summary Hub (no forced 5-card stepping) */}
-        {viewMode === 'summary' ? (
+      <main className="flex-1 w-full max-w-[600px] mx-auto px-4 sm:px-6 py-7 sm:py-10 pb-[calc(6rem+env(safe-area-inset-bottom))] flex flex-col justify-center">
+        {!isStageUnlocked && !stageRewindCompleted ? (
+          <section
+            className="rounded-3xl border-[1.5px] p-6 sm:p-8 text-center space-y-4"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-popover)',
+            }}
+          >
+            <div
+              className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            >
+              <Lock size={20} />
+            </div>
+            <h1 className="font-serif-bible text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              Chặng {stage} chưa mở khóa
+            </h1>
+            <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              Hãy hoàn thành tất cả các bài học trong Chặng {stage} trước khi bước vào phần Nhìn lại.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/roadmap')}
+              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-5 py-2.5 rounded-full cursor-pointer"
+              style={{ backgroundColor: 'var(--accent)', color: '#FAF9F6' }}
+            >
+              <ArrowLeft size={14} />
+              Quay về lộ trình
+            </button>
+          </section>
+        ) : viewMode === 'summary' ? (
           <motion.section
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -211,7 +400,7 @@ export function RewindPage() {
                   className="font-mono-ref text-[10.5px] uppercase tracking-[0.18em]"
                   style={{ color: 'var(--accent)' }}
                 >
-                  Nhìn lại · Chặng 1
+                  Nhìn lại · Chặng {stage}
                 </p>
                 <h1
                   className="font-serif-bible text-2xl sm:text-[28px] font-semibold leading-tight mt-1"
@@ -268,7 +457,7 @@ export function RewindPage() {
               >
                 <PilgrimAvatar outfit={profile.outfit} size={38} compact showShadow={false} />
                 <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                  {profile.characterName} · Địa Vị Mới → Giao Ước Mới → Sống Đổi Mới
+                  {profile.characterName} · {stageJourneyLabel}
                 </span>
               </div>
             </div>
@@ -281,7 +470,7 @@ export function RewindPage() {
               >
                 Mạch nối 3 bài
               </p>
-              {THREAD_LINKS.map((link) => (
+              {threadLinks.map((link) => (
                 <div
                   key={link.from}
                   className="rounded-2xl border px-4 py-3 space-y-1"
@@ -452,16 +641,16 @@ export function RewindPage() {
                       className="font-mono-ref text-[10.5px] uppercase tracking-[0.18em]"
                       style={{ color: 'var(--accent)' }}
                     >
-                      Nhìn lại · Chặng 1
+                      Nhìn lại · Chặng {stage}
                     </p>
                     <h1
                       className="font-serif-bible text-3xl font-semibold leading-tight"
                       style={{ color: 'var(--text-primary)' }}
                     >
-                      Ba bước đi, một sợi chỉ
+                      {rewindSubtitle}
                     </h1>
                     <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                      Không có câu hỏi đúng hay sai — chỉ dành 1 phút nối lại những gì bạn vừa đọc.
+                      Không có câu hỏi làm bài — chỉ dành 1 phút nối lại những gì bạn vừa học
                     </p>
                   </div>
 
@@ -553,11 +742,7 @@ export function RewindPage() {
                   </div>
 
                   <div className="flex flex-col items-center">
-                    {[
-                      'Địa Vị Mới · Rô-ma 10',
-                      'Giao Ước Mới · Hê-bơ-rơ 13',
-                      'Sống Đổi Mới · I Cô-rinh-tô 13',
-                    ].map((label, i) => (
+                    {threadStepLabels.map((label, i) => (
                       <div key={label} className="w-full flex flex-col items-center">
                         <div
                           className="w-full px-4 py-3 rounded-2xl border text-center font-serif-bible font-semibold text-[15.5px]"
@@ -610,7 +795,7 @@ export function RewindPage() {
                                   color: 'var(--text-primary)',
                                 }}
                               >
-                                {THREAD_LINKS[i].insight}
+                                {threadLinks[i].insight}
                               </motion.p>
                             )}
                           </div>
@@ -667,7 +852,7 @@ export function RewindPage() {
                               style={{
                                 borderColor: selected ? 'var(--accent)' : 'var(--border-subtle)',
                                 backgroundColor: selected ? 'var(--accent)' : 'transparent',
-                                color: '#FAF9F6',
+                                color: selected ? 'var(--accent-ink)' : 'var(--text-primary)',
                               }}
                             >
                               {selected && <Bookmark size={11} strokeWidth={2.4} />}
@@ -700,7 +885,7 @@ export function RewindPage() {
                       className="font-mono-ref text-[10.5px] uppercase tracking-[0.18em]"
                       style={{ color: 'var(--accent)' }}
                     >
-                      Câu neo · Chặng 1
+                      Câu neo · Chặng {stage}
                     </p>
 
                     <p
@@ -723,7 +908,7 @@ export function RewindPage() {
                     >
                       <PilgrimAvatar outfit={profile.outfit} size={68} />
                       <p className="text-[11.5px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                        {profile.characterName} · Địa Vị Mới → Giao Ước Mới → Sống Đổi Mới
+                        {profile.characterName} · {stageJourneyLabel}
                       </p>
                     </div>
                   </div>

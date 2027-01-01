@@ -4,6 +4,7 @@ import type {
   ActivityDay,
   OutfitId,
   StudyAnswer,
+  SubmissionSnapshot,
   SubtitleMode,
   ThemeMode,
   TranslationMode,
@@ -24,13 +25,19 @@ function generateInitialActivity(): ActivityDay[] {
   return pattern.map((lvl, idx) => {
     const d = new Date(today);
     d.setDate(today.getDate() - (pattern.length - 1 - idx));
-    const date = d.toISOString().slice(0, 10);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     return { date, level: lvl, minutes: lvl * 8 };
   });
 }
 
 function emptyAnswer(): StudyAnswer {
   return { text: '', citations: [], selectedOptionIds: [], clozeFilled: [], updatedAt: Date.now() };
+}
+
+let onResetFlushHook: (() => void) | null = null;
+
+export function registerProgressFlushHook(fn: (() => void) | null): void {
+  onResetFlushHook = fn;
 }
 
 interface AppState {
@@ -40,11 +47,17 @@ interface AppState {
   activeChapterId: string;
   activeQuestionId: string;
   activeLessonId: string;
+  studyStateUpdatedAt: number;
   completedVideoIds: string[];
   submittedStudyChapterIds: string[];
   submittedVideoIds: string[];
+  answeredStudyQIds: string[];
+  answeredVideoQIds: string[];
+  submissionSnapshots: Record<string, SubmissionSnapshot>;
   rewindCompleted: boolean;
   rewindAnchor: { chapterId: string; refLabel: string; text: string } | null;
+  completedRewindStages: number[];
+  rewindAnchorsByStage: Record<number, { chapterId: string; refLabel: string; text: string }>;
   highlights: Record<string, boolean>;
   answers: Record<string, StudyAnswer>;
   videoAnswers: Record<string, StudyAnswer>;
@@ -62,9 +75,18 @@ interface AppState {
   setActiveQuestionId: (id: string) => void;
   setActiveLessonId: (id: string) => void;
   markVideoCompleted: (videoId: string) => void;
-  submitStudyChapter: (chapterId: string) => void;
-  submitVideoQuestions: (videoId: string) => void;
-  completeRewind: (anchor: { chapterId: string; refLabel: string; text: string }) => void;
+  submitStudyChapter: (chapterId: string, snapshot?: SubmissionSnapshot) => void;
+  resetStudyChapter: (chapterId: string, questionIds: string[], clearHighlights?: boolean) => void;
+  submitVideoQuestions: (videoId: string, snapshot?: SubmissionSnapshot) => void;
+  resetVideoQuestions: (videoId: string, questionIds: string[]) => void;
+  resetLessonProgress: (params: {
+    chapterId?: string | null;
+    videoId?: string | null;
+    studyQuestionIds: string[];
+    videoQuestionIds: string[];
+    clearHighlights?: boolean;
+  }) => void;
+  completeRewind: (anchor: { chapterId: string; refLabel: string; text: string }, stage?: number) => void;
   toggleHighlight: (chapterId: string, verse: number) => void;
   updateAnswerText: (questionId: string, text: string) => void;
   setAnswerOptions: (questionId: string, optionIds: string[]) => void;
@@ -73,11 +95,13 @@ interface AppState {
   removeCitation: (questionId: string, citationId: string) => void;
   updateVideoAnswerText: (questionId: string, text: string) => void;
   setVideoAnswerOptions: (questionId: string, optionIds: string[]) => void;
+  setVideoAnswerCloze: (questionId: string, filled: (string | null)[]) => void;
   setActiveVideoQuestionId: (id: string) => void;
   updateProfile: (partial: Partial<UserProfile>) => void;
   cycleOutfit: () => void;
   addCustomVideo: (video: VideoLesson) => void;
   setActiveVideoId: (id: string) => void;
+  resetUserData: () => void;
 }
 
 const OUTFIT_ORDER: OutfitId[] = ['sage', 'bronze', 'indigo', 'linen'];
@@ -88,15 +112,21 @@ export const useAppStore = create<AppState>()(
       theme: 'light',
       translation: 'parallel',
       subtitleMode: 'vi',
-      activeChapterId: 'rom-10',
+      activeChapterId: 'rom-6',
       activeQuestionId: 'q-rom10-1',
       activeLessonId: 'lesson-dia-vi-moi',
+      studyStateUpdatedAt: 0,
       completedVideoIds: [],
       submittedStudyChapterIds: [],
       submittedVideoIds: [],
+      answeredStudyQIds: [],
+      answeredVideoQIds: [],
+      submissionSnapshots: {},
       rewindCompleted: false,
       rewindAnchor: null,
-      highlights: { 'rom-10:9': true },
+      completedRewindStages: [],
+      rewindAnchorsByStage: {},
+      highlights: {},
       answers: {},
       videoAnswers: {},
       activeVideoQuestionId: 'vq-rom10-1',
@@ -111,11 +141,8 @@ export const useAppStore = create<AppState>()(
       customVideos: [],
       activeVideoId: VIDEO_LESSONS[0].id,
 
-      setTheme: (theme) => set({ theme }),
-      cycleTheme: () =>
-        set((s) => ({
-          theme: s.theme === 'light' ? 'sepia' : s.theme === 'sepia' ? 'dark' : 'light',
-        })),
+      setTheme: () => set({ theme: 'light' }),
+      cycleTheme: () => set({ theme: 'light' }),
       setTranslation: (translation) => set({ translation }),
       setSubtitleMode: (subtitleMode) => set({ subtitleMode }),
       setActiveChapterId: (activeChapterId) => set({ activeChapterId }),
@@ -127,24 +154,141 @@ export const useAppStore = create<AppState>()(
             ? s
             : { completedVideoIds: [...s.completedVideoIds, videoId] },
         ),
-      submitStudyChapter: (chapterId) =>
-        set((s) =>
-          s.submittedStudyChapterIds.includes(chapterId)
-            ? s
-            : { submittedStudyChapterIds: [...s.submittedStudyChapterIds, chapterId] },
-        ),
-      submitVideoQuestions: (videoId) =>
-        set((s) =>
-          s.submittedVideoIds.includes(videoId)
-            ? s
-            : {
-                submittedVideoIds: [...s.submittedVideoIds, videoId],
-                completedVideoIds: s.completedVideoIds.includes(videoId)
-                  ? s.completedVideoIds
-                  : [...s.completedVideoIds, videoId],
-              },
-        ),
-      completeRewind: (anchor) => set({ rewindCompleted: true, rewindAnchor: anchor }),
+      submitStudyChapter: (chapterId, snapshot) =>
+        set((s) => {
+          const already = s.submittedStudyChapterIds.includes(chapterId);
+          const snapKey = `study:${chapterId}`;
+          const nextSnapshots = snapshot
+            ? { ...s.submissionSnapshots, [snapKey]: snapshot }
+            : s.submissionSnapshots;
+          if (already && !snapshot) return s;
+          return {
+            submittedStudyChapterIds: already
+              ? s.submittedStudyChapterIds
+              : [...s.submittedStudyChapterIds, chapterId],
+            submissionSnapshots: nextSnapshots,
+            studyStateUpdatedAt: Date.now(),
+          };
+        }),
+      resetStudyChapter: (chapterId, questionIds, clearHighlights = true) => {
+        set((s) => {
+          const nextAnswers = { ...s.answers };
+          for (const id of questionIds) delete nextAnswers[id];
+          const nextHighlights = clearHighlights ? { ...s.highlights } : s.highlights;
+          if (clearHighlights) {
+            const prefix = `${chapterId}:`;
+            for (const key of Object.keys(nextHighlights)) {
+              if (key.startsWith(prefix)) delete nextHighlights[key];
+            }
+          }
+          const nextSnapshots = { ...s.submissionSnapshots };
+          delete nextSnapshots[`study:${chapterId}`];
+          const resetSet = new Set(questionIds);
+          return {
+            submittedStudyChapterIds: s.submittedStudyChapterIds.filter((id) => id !== chapterId),
+            answeredStudyQIds: s.answeredStudyQIds.filter((id) => !resetSet.has(id)),
+            answers: nextAnswers,
+            highlights: nextHighlights,
+            submissionSnapshots: nextSnapshots,
+            studyStateUpdatedAt: Date.now(),
+          };
+        });
+        onResetFlushHook?.();
+      },
+      submitVideoQuestions: (videoId, snapshot) =>
+        set((s) => {
+          const already = s.submittedVideoIds.includes(videoId);
+          const snapKey = `video:${videoId}`;
+          const nextSnapshots = snapshot
+            ? { ...s.submissionSnapshots, [snapKey]: snapshot }
+            : s.submissionSnapshots;
+          if (already && !snapshot) return s;
+          return {
+            submittedVideoIds: already
+              ? s.submittedVideoIds
+              : [...s.submittedVideoIds, videoId],
+            completedVideoIds: s.completedVideoIds.includes(videoId)
+              ? s.completedVideoIds
+              : [...s.completedVideoIds, videoId],
+            submissionSnapshots: nextSnapshots,
+            studyStateUpdatedAt: Date.now(),
+          };
+        }),
+      resetVideoQuestions: (videoId, questionIds) => {
+        set((s) => {
+          const nextVideoAnswers = { ...s.videoAnswers };
+          for (const id of questionIds) delete nextVideoAnswers[id];
+          const nextSnapshots = { ...s.submissionSnapshots };
+          delete nextSnapshots[`video:${videoId}`];
+          const resetSet = new Set(questionIds);
+          return {
+            submittedVideoIds: s.submittedVideoIds.filter((id) => id !== videoId),
+            completedVideoIds: s.completedVideoIds.filter((id) => id !== videoId),
+            answeredVideoQIds: s.answeredVideoQIds.filter((id) => !resetSet.has(id)),
+            videoAnswers: nextVideoAnswers,
+            submissionSnapshots: nextSnapshots,
+            studyStateUpdatedAt: Date.now(),
+          };
+        });
+        onResetFlushHook?.();
+      },
+      resetLessonProgress: ({
+        chapterId,
+        videoId,
+        studyQuestionIds,
+        videoQuestionIds,
+        clearHighlights = true,
+      }) => {
+        set((s) => {
+          const nextAnswers = { ...s.answers };
+          for (const id of studyQuestionIds) delete nextAnswers[id];
+          const nextVideoAnswers = { ...s.videoAnswers };
+          for (const id of videoQuestionIds) delete nextVideoAnswers[id];
+          const nextHighlights = clearHighlights && chapterId ? { ...s.highlights } : s.highlights;
+          if (clearHighlights && chapterId) {
+            const prefix = `${chapterId}:`;
+            for (const key of Object.keys(nextHighlights)) {
+              if (key.startsWith(prefix)) delete nextHighlights[key];
+            }
+          }
+          const nextSnapshots = { ...s.submissionSnapshots };
+          if (chapterId) delete nextSnapshots[`study:${chapterId}`];
+          if (videoId) delete nextSnapshots[`video:${videoId}`];
+          const resetStudySet = new Set(studyQuestionIds);
+          const resetVideoSet = new Set(videoQuestionIds);
+          return {
+            submittedStudyChapterIds: chapterId
+              ? s.submittedStudyChapterIds.filter((id) => id !== chapterId)
+              : s.submittedStudyChapterIds,
+            submittedVideoIds: videoId
+              ? s.submittedVideoIds.filter((id) => id !== videoId)
+              : s.submittedVideoIds,
+            completedVideoIds: videoId
+              ? s.completedVideoIds.filter((id) => id !== videoId)
+              : s.completedVideoIds,
+            answeredStudyQIds: s.answeredStudyQIds.filter((id) => !resetStudySet.has(id)),
+            answeredVideoQIds: s.answeredVideoQIds.filter((id) => !resetVideoSet.has(id)),
+            answers: nextAnswers,
+            videoAnswers: nextVideoAnswers,
+            highlights: nextHighlights,
+            submissionSnapshots: nextSnapshots,
+            studyStateUpdatedAt: Date.now(),
+          };
+        });
+        onResetFlushHook?.();
+      },
+      completeRewind: (anchor, stage = 1) =>
+        set((s) => ({
+          rewindCompleted: stage === 1 ? true : s.rewindCompleted,
+          rewindAnchor: stage === 1 ? anchor : s.rewindAnchor,
+          completedRewindStages: s.completedRewindStages.includes(stage)
+            ? s.completedRewindStages
+            : [...s.completedRewindStages, stage],
+          rewindAnchorsByStage: {
+            ...s.rewindAnchorsByStage,
+            [stage]: anchor,
+          },
+        })),
       toggleHighlight: (chapterId, verse) =>
         set((s) => {
           const key = `${chapterId}:${verse}`;
@@ -241,6 +385,17 @@ export const useAppStore = create<AppState>()(
             },
           },
         })),
+      setVideoAnswerCloze: (questionId, clozeFilled) =>
+        set((s) => ({
+          videoAnswers: {
+            ...s.videoAnswers,
+            [questionId]: {
+              ...(s.videoAnswers[questionId] ?? emptyAnswer()),
+              clozeFilled,
+              updatedAt: Date.now(),
+            },
+          },
+        })),
       setActiveVideoQuestionId: (activeVideoQuestionId) => set({ activeVideoQuestionId }),
       updateProfile: (partial) => set((s) => ({ profile: { ...s.profile, ...partial } })),
       cycleOutfit: () =>
@@ -255,6 +410,41 @@ export const useAppStore = create<AppState>()(
           activeVideoId: video.id,
         })),
       setActiveVideoId: (activeVideoId) => set({ activeVideoId }),
+      resetUserData: () =>
+        set({
+          activeChapterId: 'rom-6',
+          activeQuestionId: 'q-rom10-1',
+          activeLessonId: 'lesson-dia-vi-moi',
+          studyStateUpdatedAt: 0,
+          completedVideoIds: [],
+          submittedStudyChapterIds: [],
+          submittedVideoIds: [],
+          answeredStudyQIds: [],
+          answeredVideoQIds: [],
+          submissionSnapshots: {},
+          rewindCompleted: false,
+          rewindAnchor: null,
+          completedRewindStages: [],
+          rewindAnchorsByStage: {},
+          highlights: {},
+          answers: {},
+          videoAnswers: {},
+          activeVideoQuestionId: 'vq-rom10-1',
+          customVideos: [],
+          activeVideoId: VIDEO_LESSONS[0].id,
+          profile: {
+            characterName: 'Bé Lữ Khách',
+            displayName: '',
+            lastName: '',
+            firstName: '',
+            birthday: '',
+            youthGroup: '',
+            bio: '',
+            email: '',
+            outfit: 'sage',
+            onboardingCompleted: false,
+          },
+        }),
     }),
     { name: 'bible-study-app-v5' },
   ),

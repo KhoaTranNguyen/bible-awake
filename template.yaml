@@ -31,7 +31,7 @@ Conditions:
 
 Globals:
   Function:
-    Runtime: nodejs22.x
+    Runtime: nodejs24.x
     Timeout: 15
     MemorySize: 256
     Architectures: [arm64]
@@ -41,8 +41,10 @@ Globals:
         STAGES_TABLE: !Ref StagesTable
         LESSONS_TABLE: !Ref LessonsTable
         PROGRESS_TABLE: !Ref UserProgressTable
-        SUBTITLES_BUCKET: !Ref SubtitlesBucket
+        USER_POOL_ID: !Ref UserPool
         INITIAL_ADMIN_EMAIL: !Ref InitialAdminEmail
+        WEB_BUCKET: !Ref WebBucket
+        CLOUDFRONT_DISTRIBUTION_ID: !Ref Distribution
 
 Resources:
   # ------------------------------------------------------------------
@@ -92,6 +94,13 @@ Resources:
         Enabled: true
         DefaultRootObject: index.html
         PriceClass: PriceClass_200
+        Aliases:
+          - bibleawake.online
+          - www.bibleawake.online
+        ViewerCertificate:
+          AcmCertificateArn: arn:aws:acm:us-east-1:776184687806:certificate/a0d46afc-912f-435e-b54f-c0f917869d6a
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
         Origins:
           - Id: WebOrigin
             DomainName: !GetAtt WebBucket.RegionalDomainName
@@ -163,8 +172,11 @@ Resources:
   # ------------------------------------------------------------------
   TeamMembersTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: email
           AttributeType: S
@@ -174,8 +186,11 @@ Resources:
 
   StagesTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: stage
           AttributeType: N
@@ -185,8 +200,11 @@ Resources:
 
   LessonsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -205,8 +223,11 @@ Resources:
 
   UserProgressTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: userEmail
           AttributeType: S
@@ -251,6 +272,7 @@ Resources:
         authorize_scopes: 'openid email profile'
       AttributeMapping:
         email: email
+        email_verified: email_verified
         name: name
 
   UserPoolClient:
@@ -267,11 +289,17 @@ Resources:
         - [!Ref GoogleIdP]
         - [COGNITO]
       CallbackURLs:
+        - https://bibleawake.online/
+        - https://bibleawake.online/admin
+        - https://www.bibleawake.online/
+        - https://www.bibleawake.online/admin
         - !Sub 'https://${Distribution.DomainName}/'
         - !Sub 'https://${Distribution.DomainName}/admin'
         - http://localhost:5173/
         - http://localhost:5173/admin
       LogoutURLs:
+        - https://bibleawake.online/
+        - https://www.bibleawake.online/
         - !Sub 'https://${Distribution.DomainName}/'
         - http://localhost:5173/
 
@@ -283,6 +311,8 @@ Resources:
     Properties:
       CorsConfiguration:
         AllowOrigins:
+          - https://bibleawake.online
+          - https://www.bibleawake.online
           - !Sub 'https://${Distribution.DomainName}'
           - http://localhost:5173
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
@@ -310,6 +340,21 @@ Resources:
             TableName: !Ref LessonsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref UserProgressTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:ListUsers
+                - cognito-idp:AdminDeleteUser
+              Resource: !GetAtt UserPool.Arn
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+              Resource: !Sub '${WebBucket.Arn}/index.html'
+            - Effect: Allow
+              Action:
+                - cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
       Events:
         GetMe:
           Type: HttpApi
@@ -359,6 +404,22 @@ Resources:
             Method: DELETE
             Auth:
               Authorizer: CognitoAuthorizer
+        AdminLessonsList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/admin/lessons
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        AdminLessonsSeed:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/admin/lessons/seed
+            Method: POST
+            Auth:
+              Authorizer: CognitoAuthorizer
         LessonsList:
           Type: HttpApi
           Properties:
@@ -370,6 +431,42 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /api/lessons/{id}
+            Method: PUT
+            Auth:
+              Authorizer: CognitoAuthorizer
+        LessonDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/lessons/{id}
+            Method: DELETE
+            Auth:
+              Authorizer: CognitoAuthorizer
+        LandingGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/site/landing
+            Method: GET
+        LandingPut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/admin/site/landing
+            Method: PUT
+            Auth:
+              Authorizer: CognitoAuthorizer
+        GroupsGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/site/groups
+            Method: GET
+        GroupsPut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/admin/site/groups
             Method: PUT
             Auth:
               Authorizer: CognitoAuthorizer
@@ -401,6 +498,30 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /api/progress
             Method: PUT
+            Auth:
+              Authorizer: CognitoAuthorizer
+        LearnersList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/learners
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        LearnerUpdate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/learners/{email}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoAuthorizer
+        LearnerDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/learners/{email}
+            Method: DELETE
             Auth:
               Authorizer: CognitoAuthorizer
 

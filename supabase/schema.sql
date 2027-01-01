@@ -129,6 +129,59 @@ drop policy if exists "mod insert lessons when allowed" on public.lessons;
 create policy "mod insert lessons when allowed" on public.lessons
   for insert with check (public.can_mod_add_lessons() and owner_email = public.current_email());
 
+-- Enforce granular Mod column permissions on UPDATE
+create or replace function public.enforce_lesson_mod_permissions()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  m public.team_members%rowtype;
+begin
+  if public.is_admin() then
+    return new;
+  end if;
+
+  select * into m from public.team_members where email = public.current_email();
+  if not found then
+    raise exception 'Team member required to update lessons';
+  end if;
+
+  if not m.can_edit_info_and_schedule and (
+    old.topic is distinct from new.topic
+    or old.book is distinct from new.book
+    or old.principle_code is distinct from new.principle_code
+    or old.chapter_id is distinct from new.chapter_id
+    or old.passage_ref is distinct from new.passage_ref
+    or old.unlock_date is distinct from new.unlock_date
+    or old.stage is distinct from new.stage
+    or old.index is distinct from new.index
+    or old.owner_email is distinct from new.owner_email
+  ) then
+    raise exception 'Permission denied: can_edit_info_and_schedule';
+  end if;
+
+  if not m.can_edit_video and (
+    old.youtube_id is distinct from new.youtube_id
+    or old.youtube_url is distinct from new.youtube_url
+    or old.vtt_path is distinct from new.vtt_path
+  ) then
+    raise exception 'Permission denied: can_edit_video';
+  end if;
+
+  if not m.can_edit_questions and (
+    old.study_questions is distinct from new.study_questions
+    or old.video_questions is distinct from new.video_questions
+  ) then
+    raise exception 'Permission denied: can_edit_questions';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_lesson_mod_permissions on public.lessons;
+create trigger trg_enforce_lesson_mod_permissions
+  before update on public.lessons
+  for each row execute function public.enforce_lesson_mod_permissions();
+
 -- 6. Seed initial team (replace placeholder emails with real Gmail addresses!)
 insert into public.team_members (email, name, role, outfit, can_add_lessons, can_edit_info_and_schedule, can_edit_video, can_edit_questions)
 values

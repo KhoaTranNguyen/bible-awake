@@ -1,29 +1,74 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { BookOpen, Lock, Map, Play } from 'lucide-react';
+import { BookOpen, Lock, Map, Play, Sparkles } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useAuth } from '../context/AuthContext';
-import { ROADMAP_LESSONS } from '../data/seedData';
-import { getLessonProgress } from '../lib/progress';
+import { canBypassLessonLock, getCurriculumLessonProgress } from '../lib/progress';
+import { getAllMergedLessons, useAdminStore } from '../store/useAdminStore';
 import { PilgrimAvatar } from './PilgrimAvatar';
 
-const ITEMS = [
+const ITEMS: Array<{
+  to: string;
+  label: string;
+  lines?: [string, string];
+  icon: typeof Map;
+  end: boolean;
+}> = [
   { to: '/roadmap', label: 'Lộ trình', icon: Map, end: true },
-  { to: '/study', label: 'Đọc', icon: BookOpen, end: false },
-  { to: '/video', label: 'Video', icon: Play, end: false },
+  { to: '/study', label: 'Quan sát', icon: BookOpen, end: false },
+  {
+    to: '/video',
+    label: 'Suy ngẫm & Áp dụng',
+    lines: ['Suy ngẫm', '& Áp dụng'],
+    icon: Play,
+    end: false,
+  },
+  { to: '/ending', label: 'Kết bài', icon: Sparkles, end: false },
 ];
 
 export function MobileBottomNav() {
   const location = useLocation();
-  const { activeLessonId, answers, completedVideoIds, profile } = useAppStore();
+  const { activeLessonId, answers, videoAnswers, completedVideoIds, submittedVideoIds, profile } =
+    useAppStore();
   const { role, name, adminPreviewAsLearner } = useAuth();
-  if (location.pathname === '/' || location.pathname === '/onboarding') return null;
+  const overrides = useAdminStore((s) => s.overrides);
+  const customLessons = useAdminStore((s) => s.customLessons);
+  const ownerGroupEmails = useAdminStore((s) => s.ownerGroupEmails);
+  if (location.pathname === '/' || location.pathname === '/onboarding' || location.pathname === '/privacy') return null;
   const viewer = {
-    role: role === 'admin' && adminPreviewAsLearner ? ('learner' as const) : role,
+    role:
+      (role === 'admin' || role === 'mod') && adminPreviewAsLearner
+        ? ('learner' as const)
+        : role,
     name,
   };
-  const currentLesson =
-    ROADMAP_LESSONS.find((l) => l.id === activeLessonId) ?? ROADMAP_LESSONS[0];
-  const isVideoLocked = !getLessonProgress(currentLesson, answers, completedVideoIds, viewer).videoUnlocked;
+  const mergedLessons = getAllMergedLessons(overrides, customLessons, ownerGroupEmails);
+  const activeMergedLesson =
+    mergedLessons.find((l) => l.id === activeLessonId) ?? mergedLessons[0];
+  const activeMergedProg = activeMergedLesson
+    ? getCurriculumLessonProgress(
+        activeMergedLesson,
+        answers,
+        completedVideoIds,
+        undefined,
+        viewer,
+        overrides,
+        mergedLessons,
+        videoAnswers,
+      )
+    : null;
+  const isStudyLocked = activeMergedProg ? !activeMergedProg.unlocked : false;
+  const isVideoLocked = activeMergedLesson
+    ? !canBypassLessonLock(activeMergedLesson, viewer) &&
+      (isStudyLocked ||
+        !activeMergedProg ||
+        activeMergedProg.studyTotal === 0 ||
+        activeMergedProg.studyDone < activeMergedProg.studyTotal)
+    : false;
+  const isEndingLocked = activeMergedLesson
+    ? !canBypassLessonLock(activeMergedLesson, viewer) &&
+      !submittedVideoIds.includes(activeMergedLesson.videoId) &&
+      !activeMergedProg?.videoDone
+    : false;
 
   return (
     <nav
@@ -32,16 +77,16 @@ export function MobileBottomNav() {
       style={{
         backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 96%, transparent)',
         borderColor: 'var(--border-subtle)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        paddingBottom: 'max(4px, env(safe-area-inset-bottom))',
       }}
     >
-      <div className="grid grid-cols-4 h-[60px]">
-        {ITEMS.map(({ to, label, icon: Icon, end }) => (
+      <div className="grid grid-cols-[1fr_1fr_1.35fr_1fr_1fr] min-h-[64px]">
+        {ITEMS.map(({ to, label, lines, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
-            className="flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95"
+            className="flex flex-col items-center justify-start pt-2 pb-1 gap-0.5 transition-colors active:scale-95 min-w-0"
             style={({ isActive }) => ({
               color: isActive ? 'var(--accent)' : 'var(--text-muted)',
               fontWeight: isActive ? 600 : 500,
@@ -50,16 +95,18 @@ export function MobileBottomNav() {
             {({ isActive }) => (
               <>
                 <span
-                  className="relative w-12 h-7 rounded-full flex items-center justify-center transition-colors"
+                  className="relative w-10 h-7 rounded-full flex items-center justify-center transition-colors shrink-0"
                   style={{
                     backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
                   }}
                 >
                   <Icon size={18} strokeWidth={isActive ? 2.25 : 1.75} />
-                  {to === '/video' && isVideoLocked && (
+                  {((to === '/study' && isStudyLocked) ||
+                    (to === '/video' && isVideoLocked) ||
+                    (to === '/ending' && isEndingLocked)) && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-0.5 right-1.5 w-3.5 h-3.5 rounded-full flex items-center justify-center border"
+                      className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center border"
                       style={{
                         backgroundColor: 'var(--bg-canvas)',
                         borderColor: 'var(--border-subtle)',
@@ -70,7 +117,16 @@ export function MobileBottomNav() {
                     </span>
                   )}
                 </span>
-                <span className="leading-none">{label}</span>
+                <span className="leading-[1.15] text-center text-[9.5px] px-0.5 whitespace-nowrap">
+                  {lines ? (
+                    <>
+                      <span className="block">{lines[0]}</span>
+                      <span className="block">{lines[1]}</span>
+                    </>
+                  ) : (
+                    label
+                  )}
+                </span>
               </>
             )}
           </NavLink>
@@ -79,7 +135,7 @@ export function MobileBottomNav() {
         {/* Merged Profile tab with user's mini PilgrimAvatar (replaces duplicate TopNav avatar on mobile) */}
         <NavLink
           to="/profile"
-          className="flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors active:scale-95"
+          className="flex flex-col items-center justify-start pt-2 pb-1 gap-0.5 transition-colors active:scale-95 min-w-0"
           style={({ isActive }) => ({
             color: isActive ? 'var(--accent)' : 'var(--text-muted)',
             fontWeight: isActive ? 600 : 500,
@@ -88,7 +144,7 @@ export function MobileBottomNav() {
           {({ isActive }) => (
             <>
               <span
-                className="w-12 h-7 rounded-full flex items-center justify-center transition-colors"
+                className="w-10 h-7 rounded-full flex items-center justify-center transition-colors shrink-0"
                 style={{
                   backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
                 }}
@@ -103,7 +159,7 @@ export function MobileBottomNav() {
                   <PilgrimAvatar outfit={profile.outfit} size={22} compact showShadow={false} />
                 </span>
               </span>
-              <span className="leading-none">Hồ sơ</span>
+              <span className="leading-[1.15] text-[9.5px] whitespace-nowrap">Hồ sơ</span>
             </>
           )}
         </NavLink>

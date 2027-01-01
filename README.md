@@ -2,7 +2,7 @@
 
 Nền tảng học Kinh Thánh tương tác theo triết lý **Editorial Calm / Quiet Reading Sanctuary** — kết hợp lộ trình 78 bài học & 26 chặng kiểu Duolingo, đọc Kinh Thánh song ngữ, video YouTube kèm phụ đề CC động, và không gian biên soạn phân quyền (Admin / Mod) chạy hoàn toàn trên **AWS Serverless**.
 
-- **Production:** https://d1hpxbznsf2sb3.cloudfront.net
+- **Production:** https://bibleawake.online (CloudFront `EP9EGNA4SAV7T`)
 - **Repository:** https://github.com/KhoaTranNguyen/bible-awake
 
 ---
@@ -63,13 +63,32 @@ Nền tảng học Kinh Thánh tương tác theo triết lý **Editorial Calm / 
 
 ![BibleAwake AWS Serverless Architecture](docs/architecture-aws.png)
 
-> Nguồn sơ đồ dạng HTML/SVG tương tác: [`docs/architecture-aws.html`](docs/architecture-aws.html)
+> Nguồn sơ đồ HTML/SVG: [`docs/architecture-aws.html`](docs/architecture-aws.html)
+
+### Thông số hạ tầng & 4 bảng DynamoDB (`PAY_PER_REQUEST`)
 
 - **Region:** `ap-southeast-1` (Singapore)
-- **CloudFormation / SAM Stack:** `bible-awake-prod` (`template.yaml`)
-- **Frontend:** Static SPA trên S3 + phân phối qua CloudFront (`https://d1hpxbznsf2sb3.cloudfront.net`)
-- **Backend API:** Node.js Lambda (`lambda/api/index.mjs`) sau API Gateway, xác thực JWT từ Cognito.
-- **Database:** DynamoDB lưu thông tin đội ngũ, phân quyền, cấu hình và trạng thái biên soạn.
+- **CloudFormation / SAM Stack:** `bible-awake-prod` ([`template.yaml`](template.yaml))
+- **Frontend & Static Data:** S3 + CloudFront (`https://bibleawake.online`, distribution `EP9EGNA4SAV7T`).
+- **Compute:** Lambda `ApiFunction` (`nodejs24.x`, `arm64`, [`lambda/api/index.mjs`](lambda/api/index.mjs)) sau API Gateway HTTP API, xác thực JWT từ Cognito.
+
+| Bảng DynamoDB | Khóa chính / GSI | Dữ liệu lưu trữ |
+| --- | --- | --- |
+| **`TEAM_TABLE`** | PK: `email` | Tài khoản Admin/Mod, quyền chi tiết (`canAddLessons`, `canEditInfoAndSchedule`, `canEditVideo`, `canEditQuestions`, `canViewLearners`), tên hiển thị, outfit & `version` (OCC). |
+| **`LESSONS_TABLE`** | PK: `id` · GSI: `OwnerEmailIndex` | Toàn bộ 78 bài gốc (auto-seed qua `POST /api/admin/lessons/seed`) + bài tự thêm (`customLessons`), câu hỏi 4 tab (`Quan sát 10đ/câu`, `Suy ngẫm 20đ/câu`, `Áp dụng +5đ thưởng không bắt buộc`, `Kết bài`), video YouTube, ngày mở khóa & `version` (OCC). |
+| **`STAGES_TABLE`** | PK: `stage` | Card mở đầu & lịch mở/đóng từng chặng (T2–T7); cấu hình trang chủ (`stage = 0`: Landing) và tên 4 nhóm (`A–D`). |
+| **`PROGRESS_TABLE`** | PK: `userEmail` · SK: `itemKey` | `PROFILE` (hồ sơ cá nhân), `STUDY_STATE` (nháp đang làm, `highlights`, `completedVideoIds`), và **`SUBMISSION#study\|video:<id>`** (từng bài nộp độc lập kèm bản chụp đề + bài làm + điểm phục vụ chấm tay, không chạm trần 400 KB). |
+
+### Luồng dữ liệu, Bảo mật & Đồng bộ
+
+- **Kinh Thánh & Phụ đề tốc độ cao (zero-latency):** 260/260 chương Tân Ước song ngữ (`VI 1934` + `EN NET`) được pre-fetch sẵn lên S3/CloudFront (`public/data/bible/*.json`), đọc theo thứ tự: *RAM cache → static JSON → live API fallback* (chỉ cache khi đủ cả VI và EN).
+- **Offline-first + Đồng bộ đa thiết bị ([`src/lib/progressSync.ts`](src/lib/progressSync.ts)):** Debounce `1.2s`, flush ngay khi reset bài / đóng tab (`pagehide`, `visibilitychange`) / đăng xuất (`signOut`), tự retry khi lỗi mạng, so sánh `updatedAt` từng mục & `studyStateUpdatedAt` để không hồi sinh dữ liệu đã xóa/reset.
+- **Tách biệt hoàn toàn dữ liệu khi đổi tài khoản:** `signOut()` flush thay đổi chưa lưu, dừng sync, reset `useAppStore` & `useAdminStore`, và dọn sạch key phiên trong `localStorage` / `sessionStorage`.
+- **RBAC & Chống xung đột ghi đồng thời (OCC):**
+  - JWT Authorizer kết hợp kiểm tra quyền trực tiếp trong Lambda với DynamoDB `ConditionExpression` (`attribute_not_exists(id)`, `#ownerEmail = :me`, `#r <> :admin`).
+  - Optimistic Concurrency Control (`version` / `expectedVersion` → trả `409 Conflict` kèm `current` / `serverItem`).
+  - Allowlist chặt chẽ `itemKey` (`PROFILE` / `STUDY_STATE`), validate URL YouTube (`https:`), escape HTML/CSV formula và thống nhất múi giờ mở khóa **`Asia/Ho_Chi_Minh` (`UTC+7`)**.
+  - Lưu cấu hình Landing tự động cập nhật `<title>` / OpenGraph meta của `index.html` trên S3 (`IfMatch: ETag`) và invalidate CloudFront.
 
 ---
 
@@ -99,17 +118,20 @@ BibleStudyWebsite/
 ├── lambda/
 │   └── api/index.mjs              # Backend API Lambda (Team, Auth, Overrides)
 ├── public/
+│   ├── brand/                     # Logo Google OAuth PNG (512×512)
 │   └── data/
+│       ├── bible/                 # 260/260 chương Tân Ước song ngữ (VI 1934 + EN NET)
 │       └── subtitles/             # 70+ phụ đề .vtt tiếng Việt + manifest.json
 ├── scripts/
 │   ├── deploy-aws.sh              # Script deploy tự động Backend + Frontend
+│   ├── prefetch-bible.mjs         # Pre-fetch toàn bộ Tân Ước song ngữ (VI + NET)
 │   └── sync-youtube.mjs           # Quét & đồng bộ video/phụ đề YouTube
 ├── src/
-│   ├── components/                # TopNav, MobileBottomNav, RouteGuard, PilgrimAvatar, ...
+│   ├── components/                # TopNav, MobileBottomNav, QuestionBuilder (4 tab), StudyResultsView, ...
 │   ├── context/AuthContext.tsx    # Quản lý phiên đăng nhập Cognito & RBAC
 │   ├── data/                      # curriculumTemplate.ts (78 bài / 26 chặng), seedData.ts
-│   ├── lib/                       # apiClient.ts, awsAuth.ts, progress.ts
-│   ├── pages/                     # Landing, Onboarding, Roadmap, Study, Video, Rewind, Profile, Admin
+│   ├── lib/                       # apiClient.ts, awsAuth.ts, progress.ts, progressSync.ts, bibleCatalog.ts, landingConfig.ts, youthGroups.ts
+│   ├── pages/                     # Landing, Onboarding, Roadmap, Study, Video, Ending, Rewind, Profile, Admin, Privacy
 │   ├── store/                     # Zustand stores (useAppStore, useAdminStore, useTeamStore)
 │   ├── styles/globals.css         # Design tokens & theme
 │   └── types/                     # TypeScript interfaces
@@ -129,9 +151,10 @@ npm run build    # tsc -b && vite build
 npm run preview  # xem bản build production
 ```
 
-Các script hỗ trợ video/phụ đề:
+Các script hỗ trợ dữ liệu & phụ đề:
 
 ```bash
+npm run bible:prefetch  # Tải trước 260 chương Tân Ước song ngữ (VI 1934 + EN NET)
 npm run video:resolve
 npm run video:scan
 ```
@@ -140,13 +163,13 @@ npm run video:scan
 
 ## Deploy lên AWS Serverless
 
-Sử dụng script [`scripts/deploy-aws.sh`](scripts/deploy-aws.sh) (tự đọc OAuth credentials an toàn từ `.key/client_secret_*.json`):
+Sử dụng script [`scripts/deploy-aws.sh`](scripts/deploy-aws.sh) (hoặc npm script tương ứng; tự đọc OAuth credentials an toàn từ `.key/client_secret_*.json`):
 
 ```bash
-./scripts/deploy-aws.sh                 # Deploy cả backend + frontend
-./scripts/deploy-aws.sh --frontend-only # Build Vite + sync S3 + invalidate CloudFront
-./scripts/deploy-aws.sh --backend-only  # sam build && sam deploy
-./scripts/deploy-aws.sh --confirm       # Hỏi xác nhận changeset trước khi apply
+npm run deploy           # Deploy cả backend + frontend
+npm run deploy:frontend  # Build Vite + sync S3 + invalidate CloudFront
+npm run deploy:backend   # sam build && sam deploy
+./scripts/deploy-aws.sh --confirm  # Hỏi xác nhận changeset trước khi apply
 ```
 
 Chi tiết thiết lập lần đầu xem tại [docs/AWS_DEPLOY.md](docs/AWS_DEPLOY.md).

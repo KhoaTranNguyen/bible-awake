@@ -116,6 +116,7 @@ export function parseSrtOrVtt(raw: string): SubtitleCue[] {
   }
 
   const cues: SubtitleCue[] = [];
+  const usedIds = new Set<string>();
   while (lineIndex < lines.length) {
     while (lineIndex < lines.length && lines[lineIndex]?.trim() === '') {
       lineIndex += 1;
@@ -164,8 +165,17 @@ export function parseSrtOrVtt(raw: string): SubtitleCue[] {
       continue;
     }
 
+    const baseId = id && id.length > 0 ? id : String(cues.length + 1);
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (usedIds.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(uniqueId);
+
     cues.push({
-      id: id ?? String(cues.length + 1),
+      id: uniqueId,
       start,
       end,
       vi,

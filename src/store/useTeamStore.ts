@@ -10,6 +10,7 @@ export interface ModPermissions {
   canEditInfoAndSchedule: boolean;
   canEditVideo: boolean;
   canEditQuestions: boolean;
+  canViewLearners?: boolean;
 }
 
 export interface TeamMember {
@@ -29,6 +30,7 @@ export const ADMIN_FULL_PERMISSIONS: ModPermissions = {
   canEditInfoAndSchedule: true,
   canEditVideo: true,
   canEditQuestions: true,
+  canViewLearners: true,
 };
 
 export const DEFAULT_MOD_PERMISSIONS: ModPermissions = {
@@ -36,6 +38,7 @@ export const DEFAULT_MOD_PERMISSIONS: ModPermissions = {
   canEditInfoAndSchedule: false,
   canEditVideo: false,
   canEditQuestions: true,
+  canViewLearners: false,
 };
 
 const SEEDED_MEMBERS: TeamMember[] = [
@@ -105,8 +108,8 @@ export const useTeamStore = create<TeamState>()(
           outfit: member.outfit ?? 'bronze',
           bio:
             member.role === 'admin'
-              ? 'Admin · Quản lý lộ trình Lời Hằng Sống'
-              : 'Mod · Biên soạn bài học Lời Hằng Sống',
+              ? 'Admin · Quản lý lộ trình BibleAwake'
+              : 'Mod · Biên soạn bài học BibleAwake',
         });
       },
 

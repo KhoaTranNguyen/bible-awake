@@ -24,3 +24,7 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Prefetched static Bible & subtitle assets (reproducible locally & hosted on S3)
+public/data/bible/
+public/data/subtitles/*.vtt

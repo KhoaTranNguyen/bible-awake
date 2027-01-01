@@ -75,6 +75,9 @@ export function validateChannelUrl(input) {
   } catch {
     throw new Error(`URL kênh YouTube không hợp lệ: ${raw}`);
   }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`Chỉ chấp nhận giao thức http/https (nhận: ${parsed.protocol}).`);
+  }
   if (!ALLOWED_YT_HOSTS.has(parsed.hostname.toLowerCase())) {
     throw new Error(`Chỉ chấp nhận URL kênh YouTube (nhận: ${parsed.hostname}).`);
   }
@@ -174,8 +177,13 @@ async function downloadBestVietnameseVtt(videoUrl, youtubeId, subtitleDir, prefe
     await runYtDlp(args, 60000);
     const files = await readdir(tmpDir);
     const vttFile = files.find((f) => f.endsWith('.vtt'));
-    return vttFile ? { tmpDir, filePath: path.join(tmpDir, vttFile) } : null;
+    if (!vttFile) {
+      await rm(tmpDir, { recursive: true, force: true });
+      return null;
+    }
+    return { tmpDir, filePath: path.join(tmpDir, vttFile) };
   } catch {
+    await rm(tmpDir, { recursive: true, force: true });
     return null;
   }
 }
@@ -271,7 +279,11 @@ export async function resolveVideo(youtubeUrlOrId, options = {}) {
 export async function scanChannel(channelUrl, options = {}) {
   const { limit = 100 } = options;
   const safeUrl = validateChannelUrl(channelUrl);
-  const targetUrl = safeUrl.includes('/videos') ? safeUrl : safeUrl.replace(/\/+$/, '') + '/videos';
+  const parsedChannel = new URL(safeUrl);
+  if (!parsedChannel.pathname.includes('/videos')) {
+    parsedChannel.pathname = parsedChannel.pathname.replace(/\/+$/, '') + '/videos';
+  }
+  const targetUrl = parsedChannel.toString();
 
   const args = [
     '--flat-playlist',

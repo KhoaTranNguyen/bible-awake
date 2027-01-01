@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock, Lightbulb, RotateCcw, X } from 'lucide-react';
+import { BookOpen, Check, Clock, Lightbulb, RotateCcw, X } from 'lucide-react';
 import type { BaseQuestion, StudyAnswer, VerseCitation } from '../types';
 import { formatCitationLabel } from '../lib/bibleRef';
-import { evaluateQuestion, isQuestionAnswered } from '../lib/progress';
+import { evaluateQuestion, isOptionalQuestion, isQuestionAnswered } from '../lib/progress';
 
 const TERRACOTTA = '#A65A3A';
 const TERRACOTTA_SOFT = '#FBF1EC';
@@ -15,6 +15,7 @@ interface InteractiveQuestionCardProps {
   /** 'deferred' hides correctness & auto-insight until the summary screen (/study); 'instant' reveals inline. */
   feedbackMode?: 'deferred' | 'instant';
   readOnly?: boolean;
+  pointsLabel?: string;
   bridgeNote?: {
     promptLabel: string;
     text: string;
@@ -30,6 +31,10 @@ interface InteractiveQuestionCardProps {
   onOptionsChange?: (nextOptionIds: string[]) => void;
   onClozeChange?: (nextFilled: (string | null)[]) => void;
   onRemoveCitation?: (citationId: string) => void;
+  onSeekTimestamp?: (sec: number) => void;
+  biblePassage?: { title: string; verses: { verse: number; vi: string }[] } | null;
+  biblePassageLoading?: boolean;
+  onRequestBiblePassage?: () => void;
 }
 
 export function InteractiveQuestionCard({
@@ -39,6 +44,7 @@ export function InteractiveQuestionCard({
   savedState,
   feedbackMode = 'deferred',
   readOnly = false,
+  pointsLabel,
   bridgeNote,
   mentionHint,
   mentionGuide,
@@ -46,12 +52,18 @@ export function InteractiveQuestionCard({
   onOptionsChange,
   onClozeChange,
   onRemoveCitation,
+  onSeekTimestamp,
+  biblePassage,
+  biblePassageLoading = false,
+  onRequestBiblePassage,
 }: InteractiveQuestionCardProps) {
   const [hintOpen, setHintOpen] = useState(false);
+  const [bibleDrawerOpen, setBibleDrawerOpen] = useState(false);
 
-  // Reset hint toggle whenever user switches cards
+  // Reset transient toggles whenever user switches cards
   useEffect(() => {
     setHintOpen(false);
+    setBibleDrawerOpen(false);
   }, [question.id]);
 
   const answered = isQuestionAnswered(question, answer);
@@ -80,15 +92,17 @@ export function InteractiveQuestionCard({
   const tapChip = (word: string) => {
     if (readOnly || !onClozeChange) return;
     const next = Array.from({ length: blanksCount }, (_, i) => clozeFilled[i] ?? null);
-    const existingIdx = next.indexOf(word);
-    if (existingIdx !== -1) {
-      next[existingIdx] = null;
+    const neededCount = (question.clozeBlanks ?? []).filter((w) => w === word).length;
+    const filledCount = next.filter((w) => w === word).length;
+    const emptyIdx = next.findIndex((v) => !v);
+    if (filledCount < Math.max(1, neededCount) && emptyIdx !== -1) {
+      next[emptyIdx] = word;
       onClozeChange(next);
       return;
     }
-    const emptyIdx = next.findIndex((v) => !v);
-    if (emptyIdx !== -1) {
-      next[emptyIdx] = word;
+    const existingIdx = next.indexOf(word);
+    if (existingIdx !== -1) {
+      next[existingIdx] = null;
       onClozeChange(next);
     }
   };
@@ -129,9 +143,10 @@ export function InteractiveQuestionCard({
             <button
               key={i}
               type="button"
+              disabled={readOnly}
               onClick={() => clearBlank(idx)}
-              title={filledWord ? 'Chạm để gỡ từ này' : 'Chạm từ bên dưới để điền'}
-              className="inline-flex items-center justify-center min-w-[78px] px-2.5 py-0.5 mx-1 rounded-lg border border-b-2 text-[16px] font-ui font-semibold align-baseline cursor-pointer transition-all"
+              title={readOnly ? undefined : filledWord ? 'Chạm để gỡ từ này' : 'Chạm từ bên dưới để điền'}
+              className={`inline-flex items-center justify-center min-w-[78px] px-2.5 py-0.5 mx-1 rounded-lg border border-b-2 text-[16px] font-ui font-semibold align-baseline transition-all ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}
               style={{
                 backgroundColor: filledWord
                   ? showClozeResult && isExact
@@ -183,6 +198,27 @@ export function InteractiveQuestionCard({
           >
             {question.tag}
           </span>
+          {pointsLabel && (
+            <span
+              className="font-mono-ref text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+              style={{
+                backgroundColor: isOptionalQuestion(question)
+                  ? 'var(--sage-soft)'
+                  : 'var(--bg-panel)',
+                color: isOptionalQuestion(question) ? 'var(--sage)' : 'var(--text-muted)',
+              }}
+            >
+              {pointsLabel}
+            </span>
+          )}
+          {isOptionalQuestion(question) && (
+            <span
+              className="text-[10.5px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap border"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-subtle)' }}
+            >
+              Không bắt buộc
+            </span>
+          )}
         </div>
 
         {readOnly && evaluation ? (
@@ -252,6 +288,116 @@ export function InteractiveQuestionCard({
             </p>
           )}
         </div>
+      )}
+
+      {/* Berean Critical-Thinking Controls: Timestamp jump + Bible cross-check drawer + Sermon quote */}
+      {(question.timestampSec !== undefined && onSeekTimestamp) ||
+      question.verseRef ||
+      onRequestBiblePassage ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {question.timestampSec !== undefined && onSeekTimestamp && (
+            <button
+              type="button"
+              onClick={() => onSeekTimestamp(question.timestampSec!)}
+              className="inline-flex items-center gap-1.5 font-mono-ref text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'color-mix(in srgb, var(--accent) 35%, transparent)',
+                color: 'var(--accent)',
+              }}
+            >
+              <Clock size={12} />
+              {`${Math.floor(question.timestampSec / 60)}:${String(Math.floor(question.timestampSec % 60)).padStart(2, '0')}`} · Tua tới đoạn giảng
+            </button>
+          )}
+          {(question.verseRef || onRequestBiblePassage) && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !bibleDrawerOpen;
+                setBibleDrawerOpen(next);
+                if (next && !biblePassage && onRequestBiblePassage) {
+                  onRequestBiblePassage();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 font-mono-ref text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: 'var(--sage-soft)',
+                borderColor: 'color-mix(in srgb, var(--sage) 35%, transparent)',
+                color: 'var(--sage)',
+              }}
+            >
+              <BookOpen size={12} />
+              Đối chiếu {question.verseRef || 'Kinh Thánh'}
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      {bibleDrawerOpen && (
+        <div
+          className="rounded-2xl border p-3.5 space-y-2 max-h-[210px] overflow-y-auto"
+          style={{
+            backgroundColor: 'var(--sage-soft)',
+            borderColor: 'color-mix(in srgb, var(--sage) 30%, transparent)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="font-mono-ref text-[10.5px] font-semibold uppercase tracking-[0.1em]"
+              style={{ color: 'var(--sage)' }}
+            >
+              {question.verseRef || biblePassage?.title || 'Phân đoạn Kinh Thánh'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setBibleDrawerOpen(false)}
+              className="text-[11px] font-medium cursor-pointer hover:opacity-75"
+              style={{ color: 'var(--sage)' }}
+            >
+              Đóng ✕
+            </button>
+          </div>
+          {biblePassageLoading ? (
+            <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+              Đang tải phân đoạn Kinh Thánh...
+            </p>
+          ) : biblePassage && biblePassage.verses.length > 0 ? (
+            <div className="space-y-1.5 font-serif-bible text-[13px] leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+              {biblePassage.verses.slice(0, 12).map((v) => (
+                <p key={v.verse}>
+                  <sup className="font-mono-ref text-[10px] mr-1" style={{ color: 'var(--sage)' }}>
+                    {v.verse}
+                  </sup>
+                  {v.vi}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+              Chưa tải được văn bản Kinh Thánh cho bài này.
+            </p>
+          )}
+        </div>
+      )}
+
+      {question.sermonQuote && (
+        <blockquote
+          className="rounded-r-xl border-l-[3px] px-3.5 py-2.5 text-[13px] leading-relaxed"
+          style={{
+            backgroundColor: 'var(--bg-quote)',
+            borderColor: 'var(--accent)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <span
+            className="block font-mono-ref text-[10px] font-semibold uppercase tracking-[0.12em] mb-1"
+            style={{ color: 'var(--accent)' }}
+          >
+            Ý Mục sư chia sẻ trong video
+          </span>
+          “{question.sermonQuote}”
+        </blockquote>
       )}
 
       {/* Question Prompt */}

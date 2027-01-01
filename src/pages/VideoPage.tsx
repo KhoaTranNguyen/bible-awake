@@ -1,15 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { ArrowLeft, ArrowRight, Check, Lock, Pause, Play, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Lock, Pause, Play, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { TopNav } from '../components/TopNav';
 import { PilgrimAvatar } from '../components/PilgrimAvatar';
 import { InteractiveQuestionCard } from '../components/InteractiveQuestionCard';
 import { StudyResultsView } from '../components/StudyResultsView';
-import { ROADMAP_LESSONS, STUDY_QUESTIONS, VIDEO_LESSONS, VIDEO_QUESTIONS } from '../data/seedData';
+import { BIBLE_CHAPTERS, ROADMAP_LESSONS, VIDEO_LESSONS } from '../data/seedData';
+import { fetchBibleChapterVi } from '../lib/bibleCatalog';
+import { ensureLessonProgressLoaded } from '../lib/progressSync';
 import { useAppStore } from '../store/useAppStore';
+import {
+  getAllMergedLessons,
+  getEffectiveEndingCards,
+  getEffectiveStudyQuestions,
+  getEffectiveVideoQuestions,
+  useAdminStore,
+  type LessonDraftOverride,
+} from '../store/useAdminStore';
+import { awsApi, isAwsApiConfigured } from '../lib/apiClient';
 import { useAuth } from '../context/AuthContext';
-import { getLessonProgress, getUnlockedVideos, isQuestionAnswered } from '../lib/progress';
+import {
+  buildSubmissionSnapshot,
+  canBypassLessonLock,
+  computeQuestionPoints,
+  formatPoints,
+  getCurriculumLessonProgress,
+  getLessonProgress,
+  getUnlockedVideos,
+  isAssignedModLesson,
+  isLessonStageEnded,
+  isOptionalQuestion,
+  isQuestionAnswered,
+} from '../lib/progress';
 import {
   extractYouTubeId,
   formatTimestamp,
@@ -63,6 +86,7 @@ export function VideoPage() {
     videoAnswers,
     updateVideoAnswerText,
     setVideoAnswerOptions,
+    setVideoAnswerCloze,
     activeVideoQuestionId,
     setActiveVideoQuestionId,
     setActiveChapterId,
@@ -71,45 +95,202 @@ export function VideoPage() {
     completedVideoIds,
     submittedVideoIds,
     submitVideoQuestions,
+    resetVideoQuestions,
+    submissionSnapshots,
     profile,
   } = useAppStore();
 
   const allVideos = useMemo(() => [...customVideos, ...VIDEO_LESSONS], [customVideos]);
 
+  const overrides = useAdminStore((s) => s.overrides);
+  const customLessons = useAdminStore((s) => s.customLessons);
+  const ownerGroupEmails = useAdminStore((s) => s.ownerGroupEmails);
+  const stageIntroOverrides = useAdminStore((s) => s.stageIntroOverrides);
+  const hydrateOverrides = useAdminStore((s) => s.hydrateOverrides);
+  const auth = useAuth();
+  const viewer = {
+    role:
+      (auth.role === 'admin' || auth.role === 'mod') && auth.adminPreviewAsLearner
+        ? ('learner' as const)
+        : auth.role,
+    name: auth.name,
+  };
+
   useEffect(() => {
     const id = searchParams.get('id');
     if (id && allVideos.some((v) => v.id === id)) {
       setActiveVideoId(id);
+      setShowVideoResults(false);
     }
   }, [searchParams, allVideos, setActiveVideoId]);
 
-  const video = allVideos.find((v) => v.id === activeVideoId) ?? allVideos[0];
-  const isVideoReadOnly = submittedVideoIds.includes(video.id);
-  const isCustomVideo = video.id.startsWith('custom-');
-  const auth = useAuth();
-  const viewer = {
-    role: auth.role === 'admin' && auth.adminPreviewAsLearner ? ('learner' as const) : auth.role,
-    name: auth.name,
-  };
-  const linkedLesson = ROADMAP_LESSONS.find((l) => l.videoId === video.id) ?? ROADMAP_LESSONS[0];
-  const linkedProgress = getLessonProgress(linkedLesson, answers, completedVideoIds, viewer);
-  const isCurrentVideoLocked = !isCustomVideo && !linkedProgress.videoUnlocked;
-  const unlockedVideos = getUnlockedVideos(answers, completedVideoIds);
+  const mergedLessons = useMemo(
+    () => getAllMergedLessons(overrides, customLessons, ownerGroupEmails),
+    [overrides, customLessons, ownerGroupEmails],
+  );
+  const lessonParam = searchParams.get('lesson');
+  const videoIdParam = searchParams.get('id');
+  const matchedAdminLesson = useMemo(() => {
+    if (lessonParam) return mergedLessons.find((l) => l.id === lessonParam);
+    if (videoIdParam) return mergedLessons.find((l) => l.videoId === videoIdParam);
+    return undefined;
+  }, [lessonParam, videoIdParam, mergedLessons]);
 
-  const videoQuestions = useMemo(() => {
-    const list = VIDEO_QUESTIONS.filter((q) => q.videoId === video.id);
-    if (list.length > 0) return list;
-    return [
-      {
-        id: `vq-custom-${video.id}-1`,
-        videoId: video.id,
-        kind: 'reflection' as const,
-        tag: 'Liên kết · Đời sống',
-        refLabel: 'Video · 1',
-        prompt: 'Điều gì ấn tượng nhất với bạn trong video bài học này?',
-      },
-    ];
-  }, [video.id]);
+  const rawVideo = useMemo(() => {
+    const staticHit = allVideos.find((v) => v.id === (videoIdParam || activeVideoId));
+    if (staticHit) return staticHit;
+    if (matchedAdminLesson) {
+      return {
+        id: matchedAdminLesson.videoId,
+        chapterId: matchedAdminLesson.chapterId || '',
+        youtubeId: matchedAdminLesson.youtubeId || '',
+        title: matchedAdminLesson.videoTitle || matchedAdminLesson.topic,
+        reference: matchedAdminLesson.passageRef
+          ? `${matchedAdminLesson.topic} · ${matchedAdminLesson.passageRef}`
+          : matchedAdminLesson.topic,
+        durationSec: matchedAdminLesson.videoDurationSec || 0,
+        cues: [],
+      };
+    }
+    return allVideos[0];
+  }, [allVideos, videoIdParam, activeVideoId, matchedAdminLesson]);
+
+  const isCustomVideo = rawVideo.id.startsWith('custom-');
+  const linkedLesson = isCustomVideo
+    ? undefined
+    : ROADMAP_LESSONS.find((l) => l.videoId === rawVideo.id) ??
+      (matchedAdminLesson ? ROADMAP_LESSONS.find((l) => l.id === matchedAdminLesson.id) : undefined);
+  const effectiveLessonId = matchedAdminLesson?.id ?? linkedLesson?.id;
+  const canEditLesson =
+    auth.role === 'admin' ||
+    isAssignedModLesson(matchedAdminLesson, {
+      role: auth.role,
+      name: auth.name,
+      email: auth.email,
+      ownerGroupEmails,
+    });
+  const lessonOverride = effectiveLessonId ? overrides[effectiveLessonId] : undefined;
+
+  useEffect(() => {
+    if (!effectiveLessonId && !rawVideo?.id) return;
+    void ensureLessonProgressLoaded({
+      lessonId: effectiveLessonId || undefined,
+      videoId: rawVideo?.id || undefined,
+    });
+  }, [effectiveLessonId, rawVideo?.id]);
+  const video = useMemo(() => {
+    if (!lessonOverride) return rawVideo;
+    return {
+      ...rawVideo,
+      youtubeId:
+        lessonOverride.youtubeId !== undefined
+          ? lessonOverride.youtubeId || ''
+          : rawVideo.youtubeId,
+      title: lessonOverride.videoTitle || rawVideo.title,
+      durationSec: lessonOverride.videoDurationSec || rawVideo.durationSec,
+    };
+  }, [rawVideo, lessonOverride]);
+  const isStageEnded =
+    Boolean(matchedAdminLesson) &&
+    !canBypassLessonLock(matchedAdminLesson, viewer) &&
+    isLessonStageEnded(matchedAdminLesson?.stage, stageIntroOverrides, mergedLessons);
+  const isVideoReadOnly = submittedVideoIds.includes(video.id) || isStageEnded;
+  const linkedProgress = linkedLesson
+    ? getLessonProgress(linkedLesson, answers, completedVideoIds, viewer, overrides, videoAnswers)
+    : null;
+  const curriculumProg = matchedAdminLesson
+    ? getCurriculumLessonProgress(
+        matchedAdminLesson,
+        answers,
+        completedVideoIds,
+        undefined,
+        viewer,
+        overrides,
+        mergedLessons,
+        videoAnswers,
+      )
+    : null;
+  const isStaffPreview =
+    (viewer.role === 'admin' || viewer.role === 'mod') &&
+    searchParams.get('preview') === '1';
+  const bypassCurrentLock = canBypassLessonLock(matchedAdminLesson, viewer);
+  const isCurrentVideoLocked =
+    !isStaffPreview && !bypassCurrentLock && curriculumProg
+      ? !curriculumProg.unlocked ||
+        curriculumProg.studyTotal === 0 ||
+        curriculumProg.studyDone < curriculumProg.studyTotal
+      : !isCustomVideo && !isStaffPreview && linkedProgress
+        ? !linkedProgress.videoUnlocked
+        : false;
+  const unlockedVideos = getUnlockedVideos(answers, completedVideoIds, viewer, overrides, videoAnswers);
+
+  useEffect(() => {
+    if (!isAwsApiConfigured) return;
+    let cancelled = false;
+    const req = auth.isStaff ? awsApi.listAdminLessons() : awsApi.listLessons();
+    req
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, LessonDraftOverride> = {};
+        for (const raw of (res.lessons ?? []) as Array<Record<string, unknown>>) {
+          const id = typeof raw.id === 'string' ? raw.id : null;
+          if (!id) continue;
+          const updatedAt =
+            typeof raw.updatedAt === 'string'
+              ? Date.parse(raw.updatedAt) || 0
+              : typeof raw.updatedAt === 'number'
+                ? raw.updatedAt
+                : 0;
+          map[id] = { ...(raw as LessonDraftOverride), updatedAt };
+        }
+        if (Object.keys(map).length > 0) hydrateOverrides(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.isStaff, hydrateOverrides]);
+
+  const videoQuestions = useMemo(
+    () => getEffectiveVideoQuestions(video.id, effectiveLessonId, overrides),
+    [video.id, effectiveLessonId, overrides],
+  );
+
+  const [biblePassage, setBiblePassage] = useState<{
+    title: string;
+    verses: { verse: number; vi: string }[];
+  } | null>(null);
+  const [biblePassageLoading, setBiblePassageLoading] = useState(false);
+
+  useEffect(() => {
+    setBiblePassage(null);
+  }, [effectiveLessonId, video.chapterId]);
+
+  const handleRequestBiblePassage = () => {
+    if (biblePassage || biblePassageLoading) return;
+    const localChapter = BIBLE_CHAPTERS.find((c) => c.id === video.chapterId);
+    if (localChapter && localChapter.verses.length > 0) {
+      setBiblePassage({
+        title: `${localChapter.book} ${localChapter.chapter}`,
+        verses: localChapter.verses.map((v) => ({ verse: v.verse, vi: v.vi })),
+      });
+      return;
+    }
+    const mergedLesson = mergedLessons.find((l) => l.id === effectiveLessonId);
+    const refText = mergedLesson?.passageRef ?? '';
+    const chNum = Number.parseInt(refText.replace(mergedLesson?.book ?? '', '').trim(), 10);
+    if (!mergedLesson?.book || !Number.isInteger(chNum) || chNum < 1) return;
+    setBiblePassageLoading(true);
+    fetchBibleChapterVi(mergedLesson.book, chNum)
+      .then((verses) => {
+        setBiblePassage({
+          title: `${mergedLesson.book} ${chNum}`,
+          verses: verses.map((v) => ({ verse: v.verse, vi: v.vi })),
+        });
+      })
+      .catch(() => {})
+      .finally(() => setBiblePassageLoading(false));
+  };
 
   const activeQIdx = Math.max(
     0,
@@ -119,14 +300,36 @@ export function VideoPage() {
   const doneCount = videoQuestions.filter((q) =>
     isQuestionAnswered(q, videoAnswers[q.id]),
   ).length;
+  const requiredVideoQuestions = useMemo(
+    () => videoQuestions.filter((q) => !isOptionalQuestion(q)),
+    [videoQuestions],
+  );
+  const requiredDoneCount = requiredVideoQuestions.filter((q) =>
+    isQuestionAnswered(q, videoAnswers[q.id]),
+  ).length;
+  const videoPointMap = useMemo(
+    () => computeQuestionPoints(videoQuestions, 'video'),
+    [videoQuestions],
+  );
+  const endingCards = useMemo(
+    () => getEffectiveEndingCards(effectiveLessonId, overrides),
+    [effectiveLessonId, overrides],
+  );
+  const canOpenEnding =
+    Boolean(effectiveLessonId) &&
+    (canBypassLessonLock(matchedAdminLesson, viewer) ||
+      submittedVideoIds.includes(video.id) ||
+      (completedVideoIds.includes(video.id) &&
+        (requiredVideoQuestions.length === 0 ||
+          requiredDoneCount === requiredVideoQuestions.length)));
 
   // Bridge note pulling the user's Observation question & citation from /study
   const observationQuestion = useMemo(
     () =>
-      STUDY_QUESTIONS.find(
-        (q) => q.chapterId === video.chapterId && q.kind === 'reflection',
+      getEffectiveStudyQuestions(video.chapterId, effectiveLessonId, overrides).find(
+        (q) => q.kind === 'reflection',
       ),
-    [video.chapterId],
+    [video.chapterId, effectiveLessonId, overrides],
   );
   const observationAnswer = observationQuestion
     ? answers[observationQuestion.id]
@@ -135,6 +338,10 @@ export function VideoPage() {
   const [loadedCues, setLoadedCues] = useState<SubtitleCue[] | null>(null);
 
   useEffect(() => {
+    if (!video.youtubeId) {
+      setLoadedCues(null);
+      return;
+    }
     let cancelled = false;
     setLoadedCues(null);
     fetch(`/data/subtitles/${video.youtubeId}.vi.vtt`)
@@ -202,7 +409,10 @@ export function VideoPage() {
 
   // Load YouTube IFrame API smoothly
   useEffect(() => {
-    if (isCurrentVideoLocked) return;
+    if (isCurrentVideoLocked || !video.youtubeId) {
+      setPlayerReady(false);
+      return;
+    }
     let mounted = true;
     setPlayerReady(false);
 
@@ -243,6 +453,7 @@ export function VideoPage() {
       });
     };
 
+    let restoredReady: (() => void) | undefined;
     if (window.YT?.Player) {
       createPlayer();
     } else {
@@ -253,14 +464,20 @@ export function VideoPage() {
         document.body.appendChild(tag);
       }
       const prevReady = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
+      restoredReady = prevReady;
+      const wrapped = () => {
         prevReady?.();
-        createPlayer();
+        if (mounted) createPlayer();
       };
+      window.onYouTubeIframeAPIReady = wrapped;
     }
 
     return () => {
       mounted = false;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (restoredReady !== undefined) {
+        window.onYouTubeIframeAPIReady = restoredReady;
+      }
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (playerRef.current) {
         try {
@@ -275,9 +492,7 @@ export function VideoPage() {
 
   useEffect(() => {
     if (!isPlaying) return;
-    let lastLocal = performance.now();
-
-    const tick = (now: number) => {
+    const tick = () => {
       const player = playerRef.current;
       if (player && typeof player.getCurrentTime === 'function') {
         const t = player.getCurrentTime();
@@ -288,10 +503,6 @@ export function VideoPage() {
             markVideoCompleted(video.id);
           }
         }
-      } else {
-        const dt = (now - lastLocal) / 1000;
-        lastLocal = now;
-        setCurrentTime((prev) => (prev + dt > 60 ? 0 : prev + dt));
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -404,7 +615,24 @@ export function VideoPage() {
     100,
     (currentTime / Math.max(1, enrichedCues[enrichedCues.length - 1]?.end ?? 60)) * 100,
   );
-  const currentVideoAnswer = videoAnswers[activeQuestion.id];
+  const currentVideoAnswer = activeQuestion ? videoAnswers[activeQuestion.id] : undefined;
+
+  const handleResetVideo = () => {
+    if (
+      !window.confirm(
+        'Khôi phục phần Suy ngẫm & Áp dụng của bài này để làm lại từ đầu? Câu trả lời hiện tại của bạn sẽ bị xóa.',
+      )
+    ) {
+      return;
+    }
+    resetVideoQuestions(
+      video.id,
+      videoQuestions.map((q) => q.id),
+    );
+    setShowVideoResults(false);
+    if (videoQuestions[0]?.id) setActiveVideoQuestionId(videoQuestions[0].id);
+    setSavedState('saved');
+  };
 
   // RIGHT PANE: Tactile Stacked Flashcard Deck (matching /study)
   const flashcardPane = (
@@ -414,6 +642,7 @@ export function VideoPage() {
     >
       <div className="w-full max-w-[460px] mx-auto my-auto space-y-5">
         {/* Progress Header */}
+        {videoQuestions.length > 0 && (
         <div className="flex items-center justify-between gap-3">
           <span
             className="font-mono-ref text-[11px] font-medium tracking-[0.12em] uppercase"
@@ -457,8 +686,68 @@ export function VideoPage() {
             {doneCount}/{videoQuestions.length} hoàn thành
           </span>
         </div>
+        )}
+
+        {/* Staff-only quick reset */}
+        {auth.isStaff &&
+          (completedVideoIds.includes(video.id) ||
+            submittedVideoIds.includes(video.id) ||
+            doneCount > 0) && (
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={handleResetVideo}
+                className="tactile-pill inline-flex items-center gap-1.5 text-[11.5px] font-medium px-3 py-1 rounded-full cursor-pointer whitespace-nowrap"
+                style={{ color: 'var(--text-muted)' }}
+                title="Chỉ Admin/Mod thấy nút này để làm lại bài thử nghiệm"
+              >
+                <RotateCcw size={12} strokeWidth={2.1} />
+                Làm lại từ đầu
+              </button>
+            </div>
+          )}
 
         {/* Stacked Physical Deck */}
+        {videoQuestions.length === 0 ? (
+          <div
+            className="rounded-3xl border border-dashed p-8 text-center space-y-3"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-subtle)' }}
+          >
+            <p className="font-serif-bible text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Chưa có câu hỏi nào cho video này
+            </p>
+            <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              Nội dung phần này hiện chưa được biên soạn.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {endingCards.length > 0 && effectiveLessonId && canOpenEnding && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/ending?lesson=${effectiveLessonId}`)}
+                  className="tactile-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
+                >
+                  <Sparkles size={13} strokeWidth={2.2} />
+                  Xem Kết bài
+                  <ArrowRight size={13} strokeWidth={2} />
+                </button>
+              )}
+              {canEditLesson && effectiveLessonId && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin?view=editor&lesson=${effectiveLessonId}&tab=questions`)}
+                  className={
+                    endingCards.length > 0 && canOpenEnding
+                      ? 'tactile-pill inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-medium cursor-pointer'
+                      : 'tactile-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer'
+                  }
+                  style={endingCards.length > 0 && canOpenEnding ? { color: 'var(--text-primary)' } : undefined}
+                >
+                  Mở trình biên soạn
+                </button>
+              )}
+            </div>
+          </div>
+        ) : activeQuestion ? (
         <div className="relative pt-1 pb-4">
           <div
             aria-hidden="true"
@@ -487,6 +776,13 @@ export function VideoPage() {
             savedState={savedState}
             feedbackMode="deferred"
             readOnly={isVideoReadOnly}
+            pointsLabel={
+              videoPointMap[activeQuestion.id]
+                ? videoPointMap[activeQuestion.id].isBonus
+                  ? `+${formatPoints(videoPointMap[activeQuestion.id].points)}đ thưởng`
+                  : `${formatPoints(videoPointMap[activeQuestion.id].points)}đ`
+                : undefined
+            }
             bridgeNote={
               activeQIdx === 0 && observationAnswer
                 ? {
@@ -503,17 +799,38 @@ export function VideoPage() {
               if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
               saveTimerRef.current = window.setTimeout(() => setSavedState('saved'), 420);
             }}
+            onClozeChange={(filled) => {
+              setVideoAnswerCloze(activeQuestion.id, filled);
+              setSavedState('saving');
+              if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+              saveTimerRef.current = window.setTimeout(() => setSavedState('saved'), 420);
+            }}
+            onSeekTimestamp={(sec) => {
+              setCurrentTime(sec);
+              playerRef.current?.seekTo(sec, true);
+              playerRef.current?.playVideo();
+              setIsPlaying(true);
+            }}
+            biblePassage={biblePassage}
+            biblePassageLoading={biblePassageLoading}
+            onRequestBiblePassage={handleRequestBiblePassage}
           />
         </div>
+        ) : null}
 
         {/* Deck Navigation */}
+        {videoQuestions.length > 0 && (
         <div className="flex items-center justify-between gap-3">
           {activeQIdx === 0 ? (
             <button
               type="button"
               onClick={() => {
                 setActiveChapterId(video.chapterId);
-                navigate(`/study?chapter=${video.chapterId}`);
+                navigate(
+                  effectiveLessonId
+                    ? `/study?lesson=${effectiveLessonId}&chapter=${video.chapterId}`
+                    : `/study?chapter=${video.chapterId}`,
+                );
               }}
               className="tactile-pill inline-flex items-center gap-1.5 text-[13px] font-medium px-4 py-2 rounded-full cursor-pointer"
               style={{ color: 'var(--text-primary)' }}
@@ -543,20 +860,32 @@ export function VideoPage() {
               <ArrowRight size={14} strokeWidth={2} />
             </button>
           ) : isVideoReadOnly ? (
-            <button
-              type="button"
-              onClick={() => navigate('/roadmap')}
-              className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
-            >
-              Về lộ trình
-              <ArrowRight size={14} strokeWidth={2} />
-            </button>
-          ) : doneCount < videoQuestions.length ? (
+            endingCards.length > 0 && effectiveLessonId ? (
+              <button
+                type="button"
+                onClick={() => navigate(`/ending?lesson=${effectiveLessonId}`)}
+                className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+              >
+                <Sparkles size={13} strokeWidth={2.2} />
+                Xem Kết bài
+                <ArrowRight size={14} strokeWidth={2} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate('/roadmap')}
+                className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
+              >
+                Về lộ trình
+                <ArrowRight size={14} strokeWidth={2} />
+              </button>
+            )
+          ) : requiredDoneCount < requiredVideoQuestions.length ? (
             <button
               type="button"
               onClick={() => {
                 const firstMissing = videoQuestions.findIndex(
-                  (q) => !isQuestionAnswered(q, videoAnswers[q.id]),
+                  (q) => !isOptionalQuestion(q) && !isQuestionAnswered(q, videoAnswers[q.id]),
                 );
                 if (firstMissing !== -1) goToCard(firstMissing);
               }}
@@ -564,13 +893,20 @@ export function VideoPage() {
               style={{ color: 'var(--text-muted)' }}
             >
               <Lock size={12} strokeWidth={2} />
-              Còn {videoQuestions.length - doneCount} thẻ
+              Còn {requiredVideoQuestions.length - requiredDoneCount} thẻ
             </button>
           ) : (
             <button
               type="button"
               onClick={() => {
-                submitVideoQuestions(video.id);
+                const snapshot = buildSubmissionSnapshot({
+                  kind: 'video',
+                  targetId: video.id,
+                  lessonId: effectiveLessonId,
+                  questions: videoQuestions,
+                  answers: videoAnswers,
+                });
+                submitVideoQuestions(video.id, snapshot);
                 setShowVideoResults(true);
               }}
               className="tactile-btn inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-full cursor-pointer"
@@ -580,6 +916,7 @@ export function VideoPage() {
             </button>
           )}
         </div>
+        )}
       </div>
     </div>
   );
@@ -610,12 +947,37 @@ export function VideoPage() {
           className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          {!playerReady && (
-            <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none bg-black/80 text-white/70 text-[12px]">
-              Đang tải video...
+          {!video.youtubeId ? (
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center"
+              style={{ backgroundColor: 'var(--bg-panel)' }}
+            >
+              <p className="font-serif-bible text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Chưa gắn video cho bài này
+              </p>
+              <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+                Nội dung phần này hiện chưa được biên soạn.
+              </p>
+              {canEditLesson && effectiveLessonId && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin?view=editor&lesson=${effectiveLessonId}&tab=video`)}
+                  className="tactile-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold cursor-pointer"
+                >
+                  Mở trình biên soạn
+                </button>
+              )}
             </div>
+          ) : (
+            <>
+              {!playerReady && (
+                <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none bg-black/80 text-white/70 text-[12px]">
+                  Đang tải video...
+                </div>
+              )}
+              <div ref={playerHostRef} className="yt-player-host absolute inset-0 w-full h-full" />
+            </>
           )}
-          <div ref={playerHostRef} className="yt-player-host absolute inset-0 w-full h-full" />
         </div>
 
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -631,27 +993,45 @@ export function VideoPage() {
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (isPlaying) {
-                playerRef.current?.pauseVideo();
-                setIsPlaying(false);
-              } else {
-                playerRef.current?.playVideo();
-                setIsPlaying(true);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer shrink-0 hover:opacity-80"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-              backgroundColor: 'var(--bg-card)',
-            }}
-          >
-            {isPlaying ? <Pause size={12} /> : <Play size={12} />}
-            <span className="font-mono-ref">{formatTimestamp(currentTime)}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {endingCards.length > 0 && effectiveLessonId && canOpenEnding && (
+              <button
+                type="button"
+                onClick={() => navigate(`/ending?lesson=${effectiveLessonId}`)}
+                className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer hover:opacity-85 transition-opacity whitespace-nowrap"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--accent) 36%, var(--border-subtle))',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+              >
+                <Sparkles size={12} strokeWidth={2.2} />
+                Kết bài
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (!playerRef.current) return;
+                if (isPlaying) {
+                  playerRef.current.pauseVideo();
+                  setIsPlaying(false);
+                } else {
+                  playerRef.current.playVideo();
+                  setIsPlaying(true);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border cursor-pointer shrink-0 hover:opacity-80"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+                backgroundColor: 'var(--bg-card)',
+              }}
+            >
+              {isPlaying ? <Pause size={12} /> : <Play size={12} />}
+              <span className="font-mono-ref">{formatTimestamp(currentTime)}</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 h-[2px] w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--border-subtle)' }}>
@@ -672,7 +1052,7 @@ export function VideoPage() {
           onPointerDown={markManualScrollIntent}
           onMouseEnter={() => setHoveringCC(true)}
           onMouseLeave={() => setHoveringCC(false)}
-          className="cc-edge-mask h-[240px] md:h-[260px] overflow-y-auto px-1 sm:px-3 py-10 space-y-5 scroll-smooth"
+          className="cc-edge-mask h-[220px] sm:h-[250px] md:h-[260px] overflow-y-auto overscroll-contain px-1 sm:px-3 py-10 space-y-5 scroll-smooth"
           style={{ scrollbarWidth: 'none' }}
         >
           {enrichedCues.map((cue, idx) => {
@@ -779,22 +1159,38 @@ export function VideoPage() {
     </div>
   );
 
+  const videoSnapshot = submissionSnapshots[`video:${video.id}`];
   const rightPane = showVideoResults ? (
     <StudyResultsView
       title="Tổng kết bài học Video"
-      questions={videoQuestions}
-      answers={videoAnswers}
-      primaryActionLabel="Về lộ trình"
-      primaryActionIcon={<ArrowRight size={14} strokeWidth={2} />}
+      questions={videoSnapshot?.questions ?? videoQuestions}
+      answers={videoSnapshot?.answers ?? videoAnswers}
+      submittedAt={videoSnapshot?.submittedAt}
+      scoringKind="video"
+      primaryActionLabel={endingCards.length > 0 && effectiveLessonId ? 'Xem Kết bài' : 'Về lộ trình'}
+      onResetSubmission={auth.isStaff ? handleResetVideo : undefined}
+      primaryActionIcon={
+        endingCards.length > 0 && effectiveLessonId ? (
+          <Sparkles size={14} strokeWidth={2} />
+        ) : (
+          <ArrowRight size={14} strokeWidth={2} />
+        )
+      }
       reflectionNote="Câu trả lời đã lưu. Tụi mình sẽ xem và phản hồi sớm."
-      onPrimaryAction={() => navigate('/roadmap')}
+      onPrimaryAction={() =>
+        navigate(
+          endingCards.length > 0 && effectiveLessonId
+            ? `/ending?lesson=${effectiveLessonId}`
+            : '/roadmap',
+        )
+      }
     />
   ) : (
     flashcardPane
   );
 
   return (
-    <div className="cinema-surface h-screen flex flex-col overflow-hidden">
+    <div className="cinema-surface h-dvh flex flex-col overflow-hidden">
       <TopNav
         rightSlot={
           <div className="flex items-center gap-2">
@@ -827,8 +1223,8 @@ export function VideoPage() {
       />
 
       {/* Friendly inline Lock Gate when video is locked (still lets user review previously unlocked videos) */}
-      {isCurrentVideoLocked ? (
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-10 sm:py-16 pb-24 flex flex-col items-center justify-center">
+      {isCurrentVideoLocked && (curriculumProg || (linkedLesson && linkedProgress)) ? (
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-10 sm:py-16 pb-[calc(6rem+env(safe-area-inset-bottom))] flex flex-col items-center justify-center">
           <div
             className="w-full max-w-[460px] rounded-3xl border-[1.5px] p-7 sm:p-9 text-center space-y-5"
             style={{
@@ -846,7 +1242,7 @@ export function VideoPage() {
                   color: 'var(--text-primary)',
                 }}
               >
-                Đọc xong {linkedLesson.subtitle} đã rồi xem video nha!
+                Đọc xong {matchedAdminLesson?.passageRef || linkedLesson?.subtitle || 'bài học'} đã rồi xem video nha!
               </div>
               <PilgrimAvatar outfit={profile.outfit} size={118} />
             </div>
@@ -863,41 +1259,74 @@ export function VideoPage() {
                 className="font-serif-bible text-2xl font-semibold"
                 style={{ color: 'var(--text-primary)' }}
               >
-                {linkedLesson.title}
+                {matchedAdminLesson?.topic ?? linkedLesson?.title ?? video.title}
               </h1>
-              <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                {linkedProgress.unlocked
-                  ? `Bạn đã trả lời ${linkedProgress.studyDone}/${linkedProgress.studyTotal} thẻ câu hỏi đọc. Hoàn thành phần còn lại để mở khóa video này.`
-                  : `Hãy hoàn thành Bài ${linkedLesson.index - 1} trước để mở khóa bài học này.`}
-              </p>
-            </div>
-
-            {/* Thin progress bar */}
-            <div
-              className="w-full h-2 rounded-full overflow-hidden"
-              style={{ backgroundColor: 'var(--bg-panel)' }}
-            >
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${linkedProgress.studyTotal > 0 ? Math.round((linkedProgress.studyDone / linkedProgress.studyTotal) * 100) : 0}%`,
-                  backgroundColor: 'var(--accent)',
-                }}
-              />
+              {(() => {
+                const lockUnlocked = curriculumProg?.unlocked ?? linkedProgress?.unlocked ?? false;
+                const lockStudyDone = curriculumProg?.studyDone ?? linkedProgress?.studyDone ?? 0;
+                const lockStudyTotal = curriculumProg?.studyTotal ?? linkedProgress?.studyTotal ?? 0;
+                const lockIndex = matchedAdminLesson?.index ?? linkedLesson?.index ?? 1;
+                const lockLabel = curriculumProg?.label ?? linkedProgress?.label ?? '';
+                const pct = lockStudyTotal > 0 ? Math.round((lockStudyDone / lockStudyTotal) * 100) : 0;
+                return (
+                  <>
+                    <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                      {lockUnlocked
+                        ? `Bạn đã trả lời ${lockStudyDone}/${lockStudyTotal} thẻ câu hỏi đọc. Hoàn thành phần còn lại để mở khóa video này.`
+                        : lockIndex <= 1
+                          ? `Bài học này chưa đến ngày mở khóa (${lockLabel}).`
+                          : `Hãy hoàn thành Bài ${lockIndex - 1} trước để mở khóa bài học này.`}
+                    </p>
+                    <div
+                      className="w-full h-2 rounded-full overflow-hidden"
+                      style={{ backgroundColor: 'var(--bg-panel)' }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: 'var(--accent)',
+                        }}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <button
               type="button"
               onClick={() => {
-                const targetLesson = linkedProgress.unlocked
-                  ? linkedLesson
-                  : ROADMAP_LESSONS.find((l) => l.index === linkedLesson.index - 1) ?? ROADMAP_LESSONS[0];
-                const targetProgress = getLessonProgress(targetLesson, answers, completedVideoIds, viewer);
-                setActiveChapterId(targetLesson.chapterId);
-                if (targetProgress.firstUnansweredQuestionId) {
-                  setActiveQuestionId(targetProgress.firstUnansweredQuestionId);
+                if (curriculumProg && matchedAdminLesson) {
+                  const targetLesson = curriculumProg.unlocked
+                    ? matchedAdminLesson
+                    : mergedLessons.find((l) => l.index === matchedAdminLesson.index - 1) ??
+                      matchedAdminLesson;
+                  if (targetLesson.chapterId) {
+                    setActiveChapterId(targetLesson.chapterId);
+                  }
+                  const qs = new URLSearchParams({ lesson: targetLesson.id });
+                  if (targetLesson.chapterId) qs.set('chapter', targetLesson.chapterId);
+                  navigate(`/study?${qs.toString()}`);
+                  return;
                 }
-                navigate(`/study?chapter=${targetLesson.chapterId}`);
+                if (linkedLesson && linkedProgress) {
+                  const targetLesson = linkedProgress.unlocked
+                    ? linkedLesson
+                    : ROADMAP_LESSONS.find((l) => l.index === linkedLesson.index - 1) ?? ROADMAP_LESSONS[0];
+                  const targetProgress = getLessonProgress(
+                    targetLesson,
+                    answers,
+                    completedVideoIds,
+                    viewer,
+                    overrides,
+                  );
+                  setActiveChapterId(targetLesson.chapterId);
+                  if (targetProgress.firstUnansweredQuestionId) {
+                    setActiveQuestionId(targetProgress.firstUnansweredQuestionId);
+                  }
+                  navigate(`/study?lesson=${targetLesson.id}&chapter=${targetLesson.chapterId}`);
+                }
               }}
               className="tactile-btn w-full inline-flex items-center justify-center gap-1.5 text-[13.5px] font-semibold px-5 py-2.5 rounded-full cursor-pointer"
             >
@@ -958,7 +1387,7 @@ export function VideoPage() {
           </PanelGroup>
         </div>
       ) : (
-        <div className="flex flex-1 min-h-0 flex-col pb-14">
+        <div className="flex flex-1 min-h-0 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
           <div
             className="px-4 py-2 border-b shrink-0"
             style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}

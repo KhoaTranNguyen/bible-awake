@@ -329,7 +329,9 @@ export function CurriculumStageList() {
                               className="text-[11.5px] truncate"
                               style={{ color: 'var(--text-muted)' }}
                             >
-                              {lesson.book}: {lesson.principleCode}
+                              {lesson.passageRef
+                                ? `${lesson.passageRef} · ${lesson.principleCode}`
+                                : `${lesson.book} · ${lesson.principleCode}`}
                               {lesson.passageRef ? ` · ${lesson.passageRef}` : ''} · {prog.label}
                             </p>
                           </div>

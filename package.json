@@ -1,21 +1,25 @@
 {
   "name": "bible-awake",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -b --noEmit",
     "video:resolve": "node scripts/sync-youtube.mjs resolve",
-    "video:scan": "node scripts/sync-youtube.mjs scan"
+    "video:scan": "node scripts/sync-youtube.mjs scan",
+    "bible:prefetch": "node scripts/prefetch-bible.mjs",
+    "deploy": "bash scripts/deploy-aws.sh",
+    "deploy:backend": "bash scripts/deploy-aws.sh --backend-only",
+    "deploy:frontend": "bash scripts/deploy-aws.sh --frontend-only"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.5",
     "@fontsource/jetbrains-mono": "^5.2.5",
     "@fontsource/source-serif-4": "^5.2.5",
-    "@supabase/supabase-js": "^2.121.0",
     "framer-motion": "^12.6.0",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",
